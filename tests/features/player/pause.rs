@@ -41,64 +41,33 @@ fn press_escape(app: &mut App) {
     app.update();
 }
 
-#[test]
-fn the_game_starts_in_playing_state() {
-    let app = create_test_app();
-    assert_eq!(get_current_state(&app), GameState::Playing);
-}
-
-#[test]
-fn pressing_escape_pauses_the_game() {
-    let mut app = create_test_app();
-    app.update();
-
-    press_escape(&mut app);
-
-    assert_eq!(get_current_state(&app), GameState::Paused);
-}
-
-#[test]
-fn pressing_escape_twice_resumes_the_game() {
-    let mut app = create_test_app();
-    app.update();
-
-    press_escape(&mut app);
-    assert_eq!(get_current_state(&app), GameState::Paused);
-
-    press_escape(&mut app);
-    assert_eq!(get_current_state(&app), GameState::Playing);
-}
-
-#[test]
-fn pausing_spawns_the_pause_menu() {
-    let mut app = create_test_app();
-    app.update();
-
-    press_escape(&mut app);
-
-    let menus = app
-        .world_mut()
-        .query_filtered::<Entity, With<DespawnOnExit<GameState>>>()
+fn pause_menu_is_visible(app: &mut App) -> bool {
+    app.world_mut()
+        .query::<&Text>()
         .iter(app.world())
-        .count();
-    assert!(menus >= 1, "pause menu node should exist");
+        .any(|text| text.0 == "Press Esc to continue")
 }
 
 #[test]
-fn resuming_despawns_the_pause_menu() {
+fn pressing_escape_pauses_game() {
     let mut app = create_test_app();
-    app.update();
-
-    press_escape(&mut app);
-    assert_eq!(get_current_state(&app), GameState::Paused);
-
-    press_escape(&mut app);
     assert_eq!(get_current_state(&app), GameState::Playing);
 
-    let menus = app
-        .world_mut()
-        .query_filtered::<Entity, With<DespawnOnExit<GameState>>>()
-        .iter(app.world())
-        .count();
-    assert_eq!(menus, 0, "pause menu should be despawned");
+    press_escape(&mut app);
+
+    assert_eq!(get_current_state(&app), GameState::Paused);
+    assert!(pause_menu_is_visible(&mut app), "pause menu should appear");
+}
+
+#[test]
+fn pressing_escape_resumes_game() {
+    let mut app = create_test_app();
+    press_escape(&mut app);
+    assert_eq!(get_current_state(&app), GameState::Paused);
+    assert!(pause_menu_is_visible(&mut app), "pause menu should appear");
+
+    press_escape(&mut app);
+
+    assert_eq!(get_current_state(&app), GameState::Playing);
+    assert!(!pause_menu_is_visible(&mut app), "pause menu should be removed");
 }

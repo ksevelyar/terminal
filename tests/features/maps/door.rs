@@ -58,26 +58,6 @@ fn walk_player_through_opening_door_and_close_it_inside() {
         .release(KeyCode::KeyW);
 }
 
-#[test]
-fn level_one_authored_door_opens_and_closes() {
-    let mut app = build_test_app(build_intro());
-    let level = find_named_entity(&mut app, "Entrance to Level -1");
-    let door = find_named_descendant(&app, level, "Authored sliding door");
-    let fixture = create_door_test_fixture(&app, door).expect("authored door should be initialized");
-    let player = app
-        .world_mut()
-        .query_filtered::<Entity, With<Player>>()
-        .single(app.world())
-        .unwrap();
-    let direction = fixture.inward_direction;
-    let position = fixture.connector_center + direction * 3.0 - Vec3::Y * 1.1;
-    app.world_mut().get_mut::<Transform>(player).unwrap().translation = position;
-    wait_until_panels_start_opening(&mut app, player, &fixture);
-    app.world_mut().get_mut::<Transform>(player).unwrap().translation =
-        fixture.connector_center + direction * 20.0 - Vec3::Y * 1.1;
-    wait_until_panels_are_closed(&mut app, &fixture);
-}
-
 fn create_door_test_fixture(app: &App, door_root: Entity) -> Option<DoorTestFixture> {
     let door_connector = find_named_descendant_if_exists(app, door_root, "Door connector")?;
     let left_panel = find_named_descendant_if_exists(app, door_root, "Door panel left")?;

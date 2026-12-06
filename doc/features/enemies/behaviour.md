@@ -12,7 +12,7 @@
 * Unalerted enemies do not attack players.
 * Engaged gunners face the player.
 
-## User scenarios
+## Behaviour scenarios
 ### 1. An enemy patrols when the player is not detected
 1. A fighter has a patrol destination, and the player is hidden.
 2. The fighter moves toward the destination.

@@ -1,13 +1,14 @@
 use bevy::camera::visibility::RenderLayers;
 use bevy::input::ButtonState;
 use bevy::input::keyboard::{Key, KeyboardInput, NativeKey};
-use bevy::input::mouse::MouseButtonInput;
 use bevy::light::NotShadowReceiver;
 use bevy::prelude::*;
 use terminal::app::build_test_app;
 use terminal::maps::{Map, MapBuilder};
 use terminal::player::{Player, PlayerCamera};
 use terminal::shooting::{Gun, ShadowGun, Weapon, WeaponFired};
+
+use super::super::support;
 
 fn build_map() -> Map {
     let floor_size = Vec3::new(60.0, 0.1, 60.0);
@@ -23,16 +24,6 @@ fn send_key(app: &mut App, key_code: KeyCode, state: ButtonState) {
             state,
             text: None,
             repeat: false,
-            window: Entity::PLACEHOLDER,
-        });
-}
-
-fn send_mouse_button(app: &mut App, state: ButtonState) {
-    app.world_mut()
-        .resource_mut::<Messages<MouseButtonInput>>()
-        .write(MouseButtonInput {
-            button: MouseButton::Left,
-            state,
             window: Entity::PLACEHOLDER,
         });
 }
@@ -98,9 +89,9 @@ fn wait_for_weapon_representation_setup(app: &mut App) -> (Entity, Entity, Entit
 }
 
 #[test]
-fn player_presentation_uses_camera_view_models_and_hand_shadow_proxies() {
+fn player_sees_their_weapon_and_its_shadow() {
     let mut app = build_test_app(build_map());
-    let (visible_gun, shadow_gun, player_animation_player) = wait_for_weapon_representation_setup(&mut app);
+    let (visible_gun, shadow_gun, _) = wait_for_weapon_representation_setup(&mut app);
 
     assert!(find_ancestor_with::<PlayerCamera>(&app, visible_gun).is_some());
     assert!(find_ancestor_named(&app, shadow_gun, "hand_r").is_some());
@@ -134,27 +125,39 @@ fn player_presentation_uses_camera_view_models_and_hand_shadow_proxies() {
         .get::<RenderLayers>(player_body)
         .expect("player body should have shadow-only render layers");
     assert!(!player_camera_layers.intersects(player_body_layers));
+}
+
+#[test]
+fn players_animation_changes_when_moving() {
+    let mut app = build_test_app(build_map());
+    let (_, _, player_animation_player) = wait_for_weapon_representation_setup(&mut app);
 
     let idle_animation = find_playing_animation_node(&app, player_animation_player);
     send_key(&mut app, KeyCode::KeyW, ButtonState::Pressed);
     app.update();
     let moving_animation = find_playing_animation_node(&app, player_animation_player);
     assert_ne!(idle_animation, moving_animation);
+}
 
-    send_key(&mut app, KeyCode::KeyW, ButtonState::Released);
-    send_mouse_button(&mut app, ButtonState::Pressed);
-    app.update();
-    send_mouse_button(&mut app, ButtonState::Released);
-    app.update();
+#[test]
+fn players_animation_changes_when_reloading() {
+    let mut app = build_test_app(build_map());
+    let (_, _, player_animation_player) = wait_for_weapon_representation_setup(&mut app);
+
+    support::press_shot_button(&mut app);
+    support::release_shot_button(&mut app);
+    let idle_animation = find_playing_animation_node(&app, player_animation_player);
     send_key(&mut app, KeyCode::KeyR, ButtonState::Pressed);
     app.update();
+    app.update();
     let reloading_animation = find_playing_animation_node(&app, player_animation_player);
-    assert_ne!(moving_animation, reloading_animation);
-    send_key(&mut app, KeyCode::KeyR, ButtonState::Released);
-    let reload_completion_updates = 140;
-    for _ in 0..reload_completion_updates {
-        app.update();
-    }
+    assert_ne!(idle_animation, reloading_animation);
+}
+
+#[test]
+fn shot_follows_where_player_is_looking() {
+    let mut app = build_test_app(build_map());
+    wait_for_weapon_representation_setup(&mut app);
 
     let player = app
         .world_mut()
@@ -177,8 +180,7 @@ fn player_presentation_uses_camera_view_models_and_hand_shadow_proxies() {
         .expect("player camera transform")
         .rotation = Quat::from_euler(EulerRot::YXZ, 0.0, pitch, 0.0);
     let mut weapon_fired_cursor = app.world().resource::<Messages<WeaponFired>>().get_cursor_current();
-    send_mouse_button(&mut app, ButtonState::Pressed);
-    app.update();
+    support::press_shot_button(&mut app);
     let weapon_fired = weapon_fired_cursor
         .read(app.world().resource::<Messages<WeaponFired>>())
         .next()

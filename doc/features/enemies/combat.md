@@ -8,7 +8,7 @@
 * A killed enemy starts falling from its current pose.
 * A dead player's camera follows their fallen head.
 
-## User scenarios
+## Behaviour scenarios
 ### 1. A player damages a fighter on the first hit and kills it on the second
 1. A fighter has enough health to survive one revolver shot but not two.
 2. The player shoots the fighter in the head.

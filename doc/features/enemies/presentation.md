@@ -4,7 +4,7 @@
 * A gunner has one visible hairstyle.
 * A gunner's body follows its animation without visible self-intersection.
 
-## User scenarios
+## Behaviour scenarios
 ### 1. A gunner loads one hairstyle
 1. A level contains a gunner.
 2. The gunner loads.

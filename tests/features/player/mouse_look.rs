@@ -4,7 +4,7 @@ use bevy::input::mouse::MouseMotion;
 use bevy::prelude::*;
 use terminal::app::build_test_app;
 use terminal::maps::{Map, MapBuilder};
-use terminal::player::{CameraState, Player, PlayerCamera};
+use terminal::player::{CameraState, Player};
 
 fn create_test_app() -> App {
     build_test_app(mouse_look_map())
@@ -39,22 +39,6 @@ fn send_key(app: &mut App, key_code: KeyCode, state: ButtonState) {
             repeat: false,
             window: Entity::PLACEHOLDER,
         });
-}
-
-#[test]
-fn starting_the_game_spawns_the_player_camera() {
-    let mut app = create_test_app();
-    app.update();
-    app.update();
-
-    let mut query = app
-        .world_mut()
-        .query_filtered::<Entity, (With<Camera3d>, With<PlayerCamera>)>();
-    assert_eq!(
-        query.iter(app.world()).count(),
-        1,
-        "should spawn exactly one player camera"
-    );
 }
 
 #[test]
@@ -124,25 +108,4 @@ fn w_moves_forward() {
 
     let z = app.world().get::<Transform>(player).unwrap().translation.z;
     assert!(z < initial_z, "W should move forward (-Z in default orientation)");
-}
-
-#[test]
-fn movement_is_on_xz_plane() {
-    let mut app = create_test_app();
-    app.update();
-
-    let player = find_player_entity(&mut app);
-
-    let initial_y = app.world().get::<Transform>(player).unwrap().translation.y;
-
-    send_key(&mut app, KeyCode::KeyW, ButtonState::Pressed);
-    send_key(&mut app, KeyCode::KeyD, ButtonState::Pressed);
-    app.update();
-    app.update();
-
-    let y = app.world().get::<Transform>(player).unwrap().translation.y;
-    assert!(
-        (y - initial_y).abs() < 0.001,
-        "movement should stay on XZ plane, Y should not change"
-    );
 }

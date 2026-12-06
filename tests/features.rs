@@ -8,9 +8,9 @@ mod features {
     }
 
     mod maps {
+        mod assembly;
         mod door;
         mod hanging_lamps;
-        mod intro_map;
         mod map_objects;
         mod path_finding;
     }

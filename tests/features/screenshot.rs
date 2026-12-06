@@ -162,7 +162,7 @@ fn screenshot_app_panics_with_available_viewpoints_for_an_unknown_name() {
 }
 
 #[test]
-fn screenshot_app_with_colliders_hides_weapons_and_enables_gizmos() {
+fn collision_inspection_screenshot_hides_player_weapon() {
     let screenshot_dir = create_temp_screenshot_dir("gunner-colliders");
     let mut app = build_screenshot_app(
         build_gunner_colliders_map(),

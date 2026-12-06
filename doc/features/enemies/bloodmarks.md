@@ -6,7 +6,7 @@
 * Larger-caliber ammunition leaves larger blood marks.
 * An enemy retains at most 24 blood marks, replacing the oldest mark first.
 
-## User scenarios
+## Behaviour scenarios
 ### 1. A player bullet creates a blood mark
 1. A gunner and a player spawn 5 m apart.
 2. The player shoots the gunner's head.

@@ -6,9 +6,13 @@
 * Pausing displays a pause menu.
 * Resuming removes the pause menu.
 
-## User scenarios
-### 1. The game starts in the playing state
-### 2. Pressing Escape pauses the game
-### 3. Pressing Escape twice resumes the game
-### 4. Pausing spawns the pause menu
-### 5. Resuming despawns the pause menu
+## Behaviour scenarios
+### 1. Pressing Escape pauses the game
+1. Start a game. The game is playing.
+2. Press Escape.
+3. The game is paused and the pause menu appears.
+
+### 2. Pressing Escape resumes the game
+1. A game is paused and the pause menu is visible.
+2. Press Escape.
+3. The game resumes and the pause menu is removed.
