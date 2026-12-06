@@ -43,7 +43,9 @@ impl MapObject for UndergroundEntrance {
             Name::new(self.name.clone()),
             transform,
             WorldAssetRoot(entrance_scene),
-            ColliderConstructorHierarchy::new(ColliderConstructor::TrimeshFromMesh),
+            ColliderConstructorHierarchy::new(ColliderConstructor::TrimeshFromMesh)
+                .with_constructor_for_name("Door panel left", ColliderConstructor::ConvexHullFromMesh)
+                .with_constructor_for_name("Door panel right", ColliderConstructor::ConvexHullFromMesh),
             RigidBody::Static,
             MapLoadingDependency,
             UndergroundEntranceRoot {

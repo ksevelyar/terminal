@@ -9,6 +9,56 @@ const ENTRANCE_ALIGNMENT_TOLERANCE: f32 = 0.01;
 const TOWER_WALL_THICKNESS: f32 = 0.5;
 
 #[test]
+fn level_one_has_two_corridors_between_its_rooms() {
+    let mut app = build_test_app(build_intro());
+    let entrance_root = find_named_entity(&mut app, "Entrance to Level -1");
+
+    for name in [
+        "Entrance room floor",
+        "Corridor 1 floor",
+        "Corridor 2 floor",
+        "End room floor",
+    ] {
+        find_named_descendant_with_collider(&mut app, entrance_root, name);
+    }
+}
+
+#[test]
+fn level_one_chemical_lights_illuminate_both_corridors() {
+    let mut app = build_test_app(build_intro());
+    let entrance_root = find_named_entity(&mut app, "Entrance to Level -1");
+    let world = app.world();
+    let mut pending = vec![entrance_root];
+    let mut intensities = Vec::new();
+    let mut corridor_counts = [0, 0];
+
+    while let Some(entity) = pending.pop() {
+        if let Some(name) = world.get::<Name>(entity) {
+            for (index, count) in corridor_counts.iter_mut().enumerate() {
+                if name.as_str().starts_with(&format!("Chemical light {}.", index + 1)) {
+                    *count += 1;
+                }
+            }
+        }
+        if let Some(light) = world.get::<PointLight>(entity) {
+            intensities.push(light.intensity);
+        }
+        if let Some(children) = world.get::<Children>(entity) {
+            pending.extend(children.iter());
+        }
+    }
+
+    assert!(corridor_counts.iter().all(|count| (5..=8).contains(count)));
+    assert_eq!(intensities.len(), corridor_counts.iter().sum::<usize>());
+    assert!(intensities.iter().all(|intensity| *intensity > 0.0));
+    assert!(
+        intensities
+            .iter()
+            .any(|intensity| (*intensity - intensities[0]).abs() > 0.01)
+    );
+}
+
+#[test]
 fn underground_entrances_align_at_each_tower_connector() {
     let mut app = build_test_app(build_intro());
     let tower_root = find_named_entity(&mut app, "Intro tower");

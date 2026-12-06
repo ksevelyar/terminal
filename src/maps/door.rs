@@ -46,6 +46,7 @@ struct DoorController {
 
 pub(super) fn register_systems(app: &mut App) {
     app.add_observer(collect_door_mounts)
+        .add_observer(collect_authored_doors)
         .add_observer(mark_door_scene_ready)
         .add_observer(mark_door_colliders_ready)
         .add_systems(
@@ -93,6 +94,28 @@ fn collect_door_mounts(world_instance_ready: On<WorldInstanceReady>, mut context
         }
         if let Ok(children) = context.descendants.get(entity) {
             entities_to_visit.extend(children.iter());
+        }
+    }
+}
+
+fn collect_authored_doors(
+    ready: On<ColliderConstructorHierarchyReady>,
+    descendants: Query<&Children>,
+    names: Query<&Name>,
+    mut commands: Commands,
+) {
+    let mut pending = vec![ready.entity];
+    while let Some(entity) = pending.pop() {
+        if names
+            .get(entity)
+            .is_ok_and(|name| name.as_str() == "Authored sliding door")
+        {
+            commands
+                .entity(entity)
+                .insert((DoorConnectorAligned, DoorCollidersReady));
+        }
+        if let Ok(children) = descendants.get(entity) {
+            pending.extend(children.iter());
         }
     }
 }

@@ -7,7 +7,6 @@ use terminal::player::{CameraState, Player, compute_look_angles};
 const DOOR_TRIGGER_DISTANCE: f32 = 7.0;
 const STARTING_DISTANCE_OUTSIDE_DOOR: f32 = 9.0;
 const TRANSFORM_TOLERANCE: f32 = 0.001;
-const DOOR_ALIGNMENT_TOLERANCE: f32 = 0.01;
 const MAX_CONDITION_UPDATES: usize = 1000;
 
 struct DoorTestFixture {
@@ -23,11 +22,11 @@ struct DoorTestFixture {
 fn walk_player_through_opening_door_and_close_it_inside() {
     let mut app = build_test_app(build_intro());
     let tower_root = find_named_entity(&mut app, "Intro tower");
-    let door_mount = find_named_descendant(&app, tower_root, "Door mount");
+    let door_root = find_named_descendant(&app, tower_root, "Authored sliding door");
     let mut door_test_fixture = None;
     for _ in 0..MAX_CONDITION_UPDATES {
         app.update();
-        door_test_fixture = create_door_test_fixture(&mut app, door_mount);
+        door_test_fixture = create_door_test_fixture(&app, door_root);
         if door_test_fixture.is_some() {
             break;
         }
@@ -59,14 +58,27 @@ fn walk_player_through_opening_door_and_close_it_inside() {
         .release(KeyCode::KeyW);
 }
 
-fn create_door_test_fixture(app: &mut App, door_mount: Entity) -> Option<DoorTestFixture> {
-    let door_mount_position = app.world().get::<GlobalTransform>(door_mount)?.translation();
-    let door_roots = find_named_entities(app, "Door");
-    let door_root = door_roots.into_iter().find_map(|door_root| {
-        let door_connector = find_named_descendant_if_exists(app, door_root, "Door connector")?;
-        let connector_position = app.world().get::<GlobalTransform>(door_connector)?.translation();
-        (door_mount_position.distance(connector_position) <= DOOR_ALIGNMENT_TOLERANCE).then_some(door_root)
-    })?;
+#[test]
+fn level_one_authored_door_opens_and_closes() {
+    let mut app = build_test_app(build_intro());
+    let level = find_named_entity(&mut app, "Entrance to Level -1");
+    let door = find_named_descendant(&app, level, "Authored sliding door");
+    let fixture = create_door_test_fixture(&app, door).expect("authored door should be initialized");
+    let player = app
+        .world_mut()
+        .query_filtered::<Entity, With<Player>>()
+        .single(app.world())
+        .unwrap();
+    let direction = fixture.inward_direction;
+    let position = fixture.connector_center + direction * 3.0 - Vec3::Y * 1.1;
+    app.world_mut().get_mut::<Transform>(player).unwrap().translation = position;
+    wait_until_panels_start_opening(&mut app, player, &fixture);
+    app.world_mut().get_mut::<Transform>(player).unwrap().translation =
+        fixture.connector_center + direction * 20.0 - Vec3::Y * 1.1;
+    wait_until_panels_are_closed(&mut app, &fixture);
+}
+
+fn create_door_test_fixture(app: &App, door_root: Entity) -> Option<DoorTestFixture> {
     let door_connector = find_named_descendant_if_exists(app, door_root, "Door connector")?;
     let left_panel = find_named_descendant_if_exists(app, door_root, "Door panel left")?;
     let right_panel = find_named_descendant_if_exists(app, door_root, "Door panel right")?;
@@ -278,16 +290,6 @@ fn get_player_position(app: &App, player: Entity) -> Vec3 {
         .get::<GlobalTransform>(player)
         .expect("player should have a global transform")
         .translation()
-}
-
-fn find_named_entities(app: &mut App, expected_name: &str) -> Vec<Entity> {
-    let world = app.world_mut();
-    let mut named_entities = world.query::<(Entity, &Name)>();
-    named_entities
-        .iter(world)
-        .filter(|(_, entity_name)| entity_name.as_str() == expected_name)
-        .map(|(entity, _)| entity)
-        .collect()
 }
 
 fn find_named_entity(app: &mut App, expected_name: &str) -> Entity {

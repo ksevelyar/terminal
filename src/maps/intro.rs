@@ -92,7 +92,9 @@ impl MapObject for Tower {
 
         context.commands.spawn((
             WorldAssetRoot(tower_scene),
-            ColliderConstructorHierarchy::new(ColliderConstructor::TrimeshFromMesh),
+            ColliderConstructorHierarchy::new(ColliderConstructor::TrimeshFromMesh)
+                .with_constructor_for_name("Door panel left", ColliderConstructor::ConvexHullFromMesh)
+                .with_constructor_for_name("Door panel right", ColliderConstructor::ConvexHullFromMesh),
             RigidBody::Static,
             MapLoadingDependency,
             SpawnSandFieldFromTerrainCutout {
@@ -145,7 +147,7 @@ fn spawn_sand_field_from_terrain_cutout(mut context: SpawnSandFieldFromTerrainCu
             &context.global_transforms,
         );
         let entrance_asset_mapping = [
-            ("Level -1", "models/entrance-to-underground-level.glb"),
+            ("Level -1", "models/2-corridors.glb"),
             ("Level -2", "models/entrance-to-underground-level.glb"),
             ("Level -3", "models/entrance-to-underground-level.glb"),
             ("Level -4", "models/entrance-to-underground-level.glb"),
