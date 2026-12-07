@@ -1,6 +1,7 @@
 target
 bevy
 .direnv
+*.blend1
 
 recording.mkv
 last-run.log
