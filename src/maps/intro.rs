@@ -135,12 +135,7 @@ fn spawn_underground_levels(mut context: SpawnUndergroundLevelsContext) {
         &mut context.materials,
     );
     for tower_root in &context.tower_roots {
-        let entrance_asset_mapping = [
-            ("Level -1", "levels/intro/2-corridors.glb"),
-            ("Level -2", "levels/intro/entrance-to-underground-level.glb"),
-            ("Level -3", "levels/intro/entrance-to-underground-level.glb"),
-            ("Level -4", "levels/intro/entrance-to-underground-level.glb"),
-        ];
+        let entrance_asset_mapping = [("Level -1", "levels/intro/2-corridors.glb")];
         for (level_marker_name, entrance_asset_path) in entrance_asset_mapping {
             let level_marker =
                 find_named_tower_descendant(tower_root, &context.descendants, &context.names, level_marker_name);

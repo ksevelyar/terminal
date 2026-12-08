@@ -2,10 +2,9 @@ use avian3d::prelude::{
     ColliderConstructor, ColliderConstructorHierarchy, ColliderConstructorHierarchyReady, RigidBody,
 };
 use bevy::ecs::system::SystemParam;
-use bevy::gltf::GltfAssetLabel;
 use bevy::prelude::*;
 use bevy::transform::TransformSystems;
-use bevy::world_serialization::{WorldAssetRoot, WorldInstanceReady};
+use bevy::world_serialization::WorldInstanceReady;
 
 use super::MapLoadingDependency;
 use crate::player::{self, Player};
@@ -15,18 +14,7 @@ const DOOR_TRIGGER_DISTANCE: f32 = 7.0;
 const DOOR_ANIMATION_DURATION: f32 = 0.8;
 
 #[derive(Component)]
-struct DoorRoot {
-    target_transform: Transform,
-}
-
-#[derive(Component)]
 struct AuthoredDoor;
-
-#[derive(Component)]
-struct DoorMountPending;
-
-#[derive(Component)]
-struct DoorSceneReady;
 
 #[derive(Component)]
 struct DoorCollidersReady;
@@ -48,16 +36,9 @@ struct DoorController {
 }
 
 pub(super) fn register_systems(app: &mut App) {
-    app.add_observer(collect_door_mounts)
-        .add_observer(collect_authored_doors)
-        .add_observer(mark_door_scene_ready)
+    app.add_observer(collect_authored_doors)
         .add_observer(mark_door_colliders_ready)
-        .add_systems(
-            PostUpdate,
-            (spawn_doors_for_mounts, align_door_connectors, finish_door_setup)
-                .chain()
-                .after(TransformSystems::Propagate),
-        )
+        .add_systems(PostUpdate, finish_door_setup.after(TransformSystems::Propagate))
         .add_systems(
             Update,
             update_door_panels
@@ -66,52 +47,13 @@ pub(super) fn register_systems(app: &mut App) {
         );
 }
 
-#[derive(SystemParam)]
-struct CollectDoorMountsContext<'w, 's> {
-    door_roots: Query<'w, 's, (), With<DoorRoot>>,
-    descendants: Query<'w, 's, &'static Children>,
-    names: Query<'w, 's, &'static Name>,
-    commands: Commands<'w, 's>,
-}
-
-fn collect_door_mounts(world_instance_ready: On<WorldInstanceReady>, mut context: CollectDoorMountsContext) {
-    let scene_root = world_instance_ready.entity;
-    if context.door_roots.get(scene_root).is_ok() {
-        return;
-    }
-
-    let mut entities_to_visit = context
-        .descendants
-        .get(scene_root)
-        .map_or_else(|_| Vec::new(), |children| children.iter().collect::<Vec<_>>());
-    while let Some(entity) = entities_to_visit.pop() {
-        if context.door_roots.get(entity).is_ok() {
-            continue;
-        }
-        if context
-            .names
-            .get(entity)
-            .is_ok_and(|entity_name| entity_name.as_str() == "Door mount")
-        {
-            context.commands.entity(entity).insert(DoorMountPending);
-        }
-        if let Ok(children) = context.descendants.get(entity) {
-            entities_to_visit.extend(children.iter());
-        }
-    }
-}
-
 fn collect_authored_doors(
     ready: On<WorldInstanceReady>,
-    door_roots: Query<(), With<DoorRoot>>,
     descendants: Query<&Children>,
     parents: Query<&ChildOf>,
     names: Query<&Name>,
     mut commands: Commands,
 ) {
-    if door_roots.contains(ready.entity) {
-        return;
-    }
     for connector in descendants.iter_descendants(ready.entity) {
         if names.get(connector).is_ok_and(|name| name.as_str() == "Door connector") {
             let door = parents
@@ -131,90 +73,15 @@ fn collect_authored_doors(
     }
 }
 
-#[derive(SystemParam)]
-struct SpawnDoorsForMountsContext<'w, 's> {
-    door_mounts: Query<'w, 's, (Entity, &'static GlobalTransform), With<DoorMountPending>>,
-    asset_server: Res<'w, AssetServer>,
-    commands: Commands<'w, 's>,
-}
-
-fn spawn_doors_for_mounts(mut context: SpawnDoorsForMountsContext) {
-    for (door_mount, door_mount_global_transform) in &context.door_mounts {
-        let target_transform = door_mount_global_transform.compute_transform();
-        let door_scene = context
-            .asset_server
-            .load(GltfAssetLabel::Scene(0).from_asset("models/door.glb"));
-        let door_colliders = ColliderConstructorHierarchy::new(ColliderConstructor::TrimeshFromMesh)
-            .with_constructor_for_name("Door panel left", ColliderConstructor::ConvexHullFromMesh)
-            .with_constructor_for_name("Door panel right", ColliderConstructor::ConvexHullFromMesh);
-
-        context.commands.entity(door_mount).remove::<DoorMountPending>();
-        context.commands.spawn((
-            Name::new("Door"),
-            target_transform,
-            WorldAssetRoot(door_scene),
-            door_colliders,
-            RigidBody::Static,
-            MapLoadingDependency,
-            DoorRoot { target_transform },
-        ));
-    }
-}
-
-fn mark_door_scene_ready(
-    world_instance_ready: On<WorldInstanceReady>,
-    door_roots: Query<(), With<DoorRoot>>,
-    mut commands: Commands,
-) {
-    if door_roots.get(world_instance_ready.entity).is_ok() {
-        commands.entity(world_instance_ready.entity).insert(DoorSceneReady);
-    }
-}
-
 fn mark_door_colliders_ready(
     collider_hierarchy_ready: On<ColliderConstructorHierarchyReady>,
-    door_roots: Query<(), With<DoorRoot>>,
     authored_doors: Query<(), With<AuthoredDoor>>,
     mut commands: Commands,
 ) {
-    if door_roots.contains(collider_hierarchy_ready.entity) || authored_doors.contains(collider_hierarchy_ready.entity)
-    {
+    if authored_doors.contains(collider_hierarchy_ready.entity) {
         commands
             .entity(collider_hierarchy_ready.entity)
             .insert(DoorCollidersReady);
-    }
-}
-
-#[derive(SystemParam)]
-struct AlignDoorConnectorsContext<'w, 's> {
-    door_roots: Query<'w, 's, (Entity, &'static mut Transform, &'static DoorRoot), With<DoorSceneReady>>,
-    descendants: Query<'w, 's, &'static Children>,
-    names: Query<'w, 's, &'static Name>,
-    global_transforms: Query<'w, 's, &'static GlobalTransform>,
-    commands: Commands<'w, 's>,
-}
-
-fn align_door_connectors(mut context: AlignDoorConnectorsContext) {
-    for (door_root, mut door_root_transform, door_root_data) in &mut context.door_roots {
-        let door_root_global_transform = context
-            .global_transforms
-            .get(door_root)
-            .expect("door root should have a global transform");
-        let door_connector = find_named_descendant(door_root, &context.descendants, &context.names, "Door connector");
-        let door_connector_global_transform = context
-            .global_transforms
-            .get(door_connector)
-            .expect("door connector should have a global transform");
-        let door_connector_transform_relative_to_root =
-            door_root_global_transform.affine().inverse() * door_connector_global_transform.affine();
-        let aligned_root_affine =
-            door_root_data.target_transform.compute_affine() * door_connector_transform_relative_to_root.inverse();
-        *door_root_transform = Transform::from_matrix(Mat4::from(aligned_root_affine));
-        context
-            .commands
-            .entity(door_root)
-            .remove::<DoorSceneReady>()
-            .insert(DoorConnectorAligned);
     }
 }
 
@@ -270,7 +137,6 @@ fn finish_door_setup(mut context: FinishDoorSetupContext) {
             .commands
             .entity(door_root)
             .remove::<MapLoadingDependency>()
-            .remove::<DoorRoot>()
             .remove::<AuthoredDoor>()
             .remove::<DoorConnectorAligned>()
             .remove::<DoorCollidersReady>();

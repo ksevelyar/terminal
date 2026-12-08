@@ -4,7 +4,7 @@ Maps can be assembled from separate Blender scenes. Empty markers at connection 
 
 ## Authoring
 
-In each section, parent static collision geometry to an Empty named `Static geometry`. Keep dynamic objects, including lamps, doors, props, and enemy markers, outside this hierarchy. Export the Empty and its children with the section.
+In each section, parent static collision geometry to an Empty named `Static geometry`. Keep dynamic objects, including lamps, doors, props, and enemy markers, outside this hierarchy.
 
 ## Requirements
 * Connected map sections align at their matching connection points.
@@ -12,7 +12,7 @@ In each section, parent static collision geometry to an Empty named `Static geom
 
 ## Behaviour scenarios
 ### 1. Underground levels align with the tower
-1. The tower has connection points for four underground levels, and each level has a matching entrance connection.
+1. The tower has a connection point for an underground level, and the level has a matching entrance connection.
 2. Assemble the tower and underground levels.
 3. Each entrance aligns with its matching tower connection in position, orientation, and scale.
 

@@ -8,8 +8,6 @@ The test room contains four Blender-authored lamps with cable and fixture physic
 
 The reusable `Office | Hanging lamp` collection is authored in `assets/models/office.blend` and linked as collection instances in `assets/levels/test-room.blend`. Its `Cable top` and `Cable bottom` empties mark the attachment points at rest. The distance between those points defines the cable length; changing that distance in Blender must not require a separate length setting in Rust. When authoring a different length, move `Cable bottom` and `Lamp shade` together and adjust the cable mesh to span the two attachment points. The runtime uses the authored cable mesh and material for the moving segments. This iteration supports vertically hanging lamps with unit instance scale and rotation about the vertical axis.
 
-After editing the lamp or room, re-export `test-room.glb` from the active scene with glTF **Punctual Lights** enabled. The GLB contains the lamp geometry and spotlights; Bevy does not read the blend files at runtime.
-
 ## Requirements
 * A reusable Blender-authored lamp can be placed in a level section, including multiple lamps in the same section.
 * A lamp's visible cable length and simulated swing reflect the distance between its authored attachment points.
