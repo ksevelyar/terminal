@@ -20,6 +20,9 @@ struct DoorRoot {
 }
 
 #[derive(Component)]
+struct AuthoredDoor;
+
+#[derive(Component)]
 struct DoorMountPending;
 
 #[derive(Component)]
@@ -99,23 +102,31 @@ fn collect_door_mounts(world_instance_ready: On<WorldInstanceReady>, mut context
 }
 
 fn collect_authored_doors(
-    ready: On<ColliderConstructorHierarchyReady>,
+    ready: On<WorldInstanceReady>,
+    door_roots: Query<(), With<DoorRoot>>,
     descendants: Query<&Children>,
+    parents: Query<&ChildOf>,
     names: Query<&Name>,
     mut commands: Commands,
 ) {
-    let mut pending = vec![ready.entity];
-    while let Some(entity) = pending.pop() {
-        if names
-            .get(entity)
-            .is_ok_and(|name| name.as_str() == "Authored sliding door")
-        {
-            commands
-                .entity(entity)
-                .insert((DoorConnectorAligned, DoorCollidersReady));
-        }
-        if let Ok(children) = descendants.get(entity) {
-            pending.extend(children.iter());
+    if door_roots.contains(ready.entity) {
+        return;
+    }
+    for connector in descendants.iter_descendants(ready.entity) {
+        if names.get(connector).is_ok_and(|name| name.as_str() == "Door connector") {
+            let door = parents
+                .get(connector)
+                .expect("door connector should belong to a door")
+                .parent();
+            commands.entity(door).insert((
+                AuthoredDoor,
+                DoorConnectorAligned,
+                RigidBody::Static,
+                ColliderConstructorHierarchy::new(ColliderConstructor::TrimeshFromMesh)
+                    .with_constructor_for_name("Door panel left", ColliderConstructor::ConvexHullFromMesh)
+                    .with_constructor_for_name("Door panel right", ColliderConstructor::ConvexHullFromMesh),
+                MapLoadingDependency,
+            ));
         }
     }
 }
@@ -163,9 +174,11 @@ fn mark_door_scene_ready(
 fn mark_door_colliders_ready(
     collider_hierarchy_ready: On<ColliderConstructorHierarchyReady>,
     door_roots: Query<(), With<DoorRoot>>,
+    authored_doors: Query<(), With<AuthoredDoor>>,
     mut commands: Commands,
 ) {
-    if door_roots.get(collider_hierarchy_ready.entity).is_ok() {
+    if door_roots.contains(collider_hierarchy_ready.entity) || authored_doors.contains(collider_hierarchy_ready.entity)
+    {
         commands
             .entity(collider_hierarchy_ready.entity)
             .insert(DoorCollidersReady);
@@ -258,6 +271,7 @@ fn finish_door_setup(mut context: FinishDoorSetupContext) {
             .entity(door_root)
             .remove::<MapLoadingDependency>()
             .remove::<DoorRoot>()
+            .remove::<AuthoredDoor>()
             .remove::<DoorConnectorAligned>()
             .remove::<DoorCollidersReady>();
     }

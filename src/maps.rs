@@ -7,18 +7,23 @@ mod moon;
 mod structure;
 mod test_room;
 
+use avian3d::prelude::{
+    ColliderConstructor, ColliderConstructorHierarchy, ColliderConstructorHierarchyReady, RigidBody,
+};
 use bevy::light::FogVolume;
 use bevy::prelude::*;
-use bevy::transform::TransformSystems;
+use bevy::world_serialization::WorldInstanceReady;
 
 use crate::enemies::{EnemyBehavior, EnemyKind, EnemySpawnConfiguration, spawn_enemy};
 use crate::player;
 
-pub use hanging_lamp::HangingLamp;
 pub use structure::{Ceiling, Floor, Wall};
 
 #[derive(Component)]
 pub struct MapLoadingDependency;
+
+#[derive(Component)]
+struct StaticSectionGeometry;
 
 pub struct MapsPlugin;
 
@@ -26,13 +31,39 @@ impl Plugin for MapsPlugin {
     fn build(&self, app: &mut App) {
         entrance::register_systems(app);
         door::register_systems(app);
+        hanging_lamp::register_systems(app);
         intro::register_systems(app);
-        test_room::register_systems(app);
-        app.add_systems(Startup, spawn_map.before(player::setup_player))
-            .add_systems(
-                FixedPostUpdate,
-                hanging_lamp::update_lamp_wires.after(TransformSystems::Propagate),
-            );
+        app.add_observer(construct_static_geometry)
+            .add_observer(mark_static_geometry_ready)
+            .add_systems(Startup, spawn_map.before(player::setup_player));
+    }
+}
+
+fn construct_static_geometry(
+    event: On<WorldInstanceReady>,
+    children: Query<&Children>,
+    names: Query<&Name>,
+    mut commands: Commands,
+) {
+    for entity in children.iter_descendants(event.entity) {
+        if names.get(entity).is_ok_and(|name| name.as_str() == "Static geometry") {
+            commands.entity(entity).insert((
+                StaticSectionGeometry,
+                RigidBody::Static,
+                ColliderConstructorHierarchy::new(ColliderConstructor::TrimeshFromMesh),
+                MapLoadingDependency,
+            ));
+        }
+    }
+}
+
+fn mark_static_geometry_ready(
+    event: On<ColliderConstructorHierarchyReady>,
+    static_geometry: Query<(), With<StaticSectionGeometry>>,
+    mut commands: Commands,
+) {
+    if static_geometry.contains(event.entity) {
+        commands.entity(event.entity).remove::<MapLoadingDependency>();
     }
 }
 

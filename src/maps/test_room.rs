@@ -1,40 +1,17 @@
-use avian3d::prelude::{
-    ColliderConstructor, ColliderConstructorHierarchy, ColliderConstructorHierarchyReady, RigidBody,
-};
 use bevy::prelude::*;
 use bevy::world_serialization::WorldAssetRoot;
 
-use super::hanging_lamp::HangingLamp;
-use super::{FogVolumeSettings, Map, MapLoadingDependency, MapObject, ObjectSpawn, PlayerPosition, SpawnContext};
+use super::{FogVolumeSettings, Map, MapObject, ObjectSpawn, PlayerPosition, SpawnContext};
 
-#[derive(Component)]
 struct ControlRoom;
-
-pub(super) fn register_systems(app: &mut App) {
-    app.add_observer(mark_control_room_colliders_ready);
-}
 
 impl MapObject for ControlRoom {
     fn spawn(&self, context: &mut SpawnContext, transform: Transform) {
         context.commands.spawn((
             WorldAssetRoot(context.asset_server.load("levels/test-room.glb#Scene0")),
-            ColliderConstructorHierarchy::new(ColliderConstructor::ConvexHullFromMesh),
-            RigidBody::Static,
-            MapLoadingDependency,
-            ControlRoom,
             transform,
             Name::new("Control room"),
         ));
-    }
-}
-
-fn mark_control_room_colliders_ready(
-    event: On<ColliderConstructorHierarchyReady>,
-    rooms: Query<(), With<ControlRoom>>,
-    mut commands: Commands,
-) {
-    if rooms.get(event.entity).is_ok() {
-        commands.entity(event.entity).remove::<MapLoadingDependency>();
     }
 }
 
@@ -72,25 +49,6 @@ pub(super) fn build_map() -> Map {
             },
         ],
         enemies: vec![],
-        objects: build_control_room_objects(),
+        objects: vec![ObjectSpawn::new(Transform::IDENTITY, ControlRoom)],
     }
-}
-
-fn build_control_room_objects() -> Vec<ObjectSpawn> {
-    std::iter::once(ObjectSpawn::new(Transform::IDENTITY, ControlRoom))
-        .chain(build_hanging_lamps())
-        .collect()
-}
-
-fn build_hanging_lamps() -> [ObjectSpawn; 4] {
-    let lamp_pivot_height = 5.85;
-    let lamp_wire_length = 2.2;
-    [(-6.0, -4.5), (6.0, -4.5), (-6.0, 4.5), (6.0, 4.5)].map(|(x_position, z_position)| {
-        ObjectSpawn::new(
-            Transform::from_translation(Vec3::new(x_position, lamp_pivot_height, z_position)),
-            HangingLamp {
-                wire_length: lamp_wire_length,
-            },
-        )
-    })
 }

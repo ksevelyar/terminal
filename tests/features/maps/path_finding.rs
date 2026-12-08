@@ -4,7 +4,7 @@ use bevy::prelude::*;
 use std::time::Duration;
 use terminal::app::build_test_app;
 use terminal::enemies::{AnimationState, Enemy, EnemyActivity, EnemyBehavior, EnemyKind};
-use terminal::maps::{Map, MapBuilder};
+use terminal::maps::{Map, MapBuilder, build_test_room};
 use terminal::player::{CameraState, Player};
 
 const FIXED_TIMESTEP_SECONDS: f64 = 1.0 / 64.0;
@@ -120,6 +120,22 @@ fn send_key(app: &mut App, key_code: KeyCode, state: ButtonState) {
 
 fn press_forward(app: &mut App) {
     send_key(app, KeyCode::KeyW, ButtonState::Pressed);
+}
+
+#[test]
+fn player_is_stopped_by_section_wall() {
+    let mut app = create_test_app(build_test_room());
+    aim_player_yaw(&mut app, 0.0);
+    press_forward(&mut app);
+    for _ in 0..PLAYER_BLOCKER_UPDATES {
+        app.update();
+    }
+    let position = read_player_translation(&mut app);
+    assert!(position.z < -8.0, "player should reach the wall, got {position:?}");
+    assert!(
+        position.z > -9.6,
+        "player should not pass through the wall, got {position:?}"
+    );
 }
 
 #[test]

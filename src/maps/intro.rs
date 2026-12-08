@@ -1,6 +1,3 @@
-use avian3d::prelude::{
-    ColliderConstructor, ColliderConstructorHierarchy, ColliderConstructorHierarchyReady, RigidBody,
-};
 use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use bevy::world_serialization::{WorldAssetRoot, WorldInstanceReady};
@@ -12,21 +9,16 @@ use super::{Map, MapLoadingDependency, MapObject, ObjectSpawn, PlayerPosition, S
 struct Tower;
 
 pub(super) fn register_systems(app: &mut App) {
-    app.add_observer(mark_tower_scene_ready)
-        .add_observer(mark_tower_colliders_ready)
-        .add_systems(
-            PostUpdate,
-            (spawn_underground_levels, finish_loading_tower)
-                .chain()
-                .after(TransformSystems::Propagate),
-        );
+    app.add_observer(mark_tower_scene_ready).add_systems(
+        PostUpdate,
+        (spawn_underground_levels, finish_loading_tower)
+            .chain()
+            .after(TransformSystems::Propagate),
+    );
 }
 
 #[derive(Component)]
 struct TowerRoot;
-
-#[derive(Component)]
-struct TowerCollidersReady;
 
 #[derive(Component)]
 struct TowerLevelsSpawned;
@@ -39,8 +31,8 @@ pub(super) fn build_map() -> Map {
     let viewpoints = vec![
         PlayerPosition {
             label: "tower",
-            position: Vec3::new(70.374, 3.095, 3.826),
-            look_at: Vec3::new(69.603, 3.336, 3.237),
+            position: Vec3::new(86.924, 2.540, 17.113),
+            look_at: Vec3::new(86.138, 2.725, 16.523),
         },
         PlayerPosition {
             label: "tower-entrance",
@@ -93,10 +85,6 @@ impl MapObject for Tower {
 
         context.commands.spawn((
             WorldAssetRoot(tower_scene),
-            ColliderConstructorHierarchy::new(ColliderConstructor::TrimeshFromMesh)
-                .with_constructor_for_name("Door panel left", ColliderConstructor::ConvexHullFromMesh)
-                .with_constructor_for_name("Door panel right", ColliderConstructor::ConvexHullFromMesh),
-            RigidBody::Static,
             MapLoadingDependency,
             TowerRoot,
             Name::new("Intro tower"),
@@ -115,27 +103,13 @@ fn mark_tower_scene_ready(
     }
 }
 
-fn mark_tower_colliders_ready(
-    event: On<ColliderConstructorHierarchyReady>,
-    tower_roots: Query<(), With<TowerRoot>>,
-    mut commands: Commands,
-) {
-    if tower_roots.get(event.entity).is_ok() {
-        commands.entity(event.entity).insert(TowerCollidersReady);
-    }
-}
-
-fn finish_loading_tower(
-    roots: Query<Entity, (With<TowerLevelsSpawned>, With<TowerCollidersReady>)>,
-    mut commands: Commands,
-) {
+fn finish_loading_tower(roots: Query<Entity, With<TowerLevelsSpawned>>, mut commands: Commands) {
     for root in &roots {
         commands
             .entity(root)
             .remove::<MapLoadingDependency>()
             .remove::<TowerRoot>()
-            .remove::<TowerLevelsSpawned>()
-            .remove::<TowerCollidersReady>();
+            .remove::<TowerLevelsSpawned>();
     }
 }
 

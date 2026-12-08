@@ -1,6 +1,3 @@
-use avian3d::prelude::{
-    ColliderConstructor, ColliderConstructorHierarchy, ColliderConstructorHierarchyReady, RigidBody,
-};
 use bevy::ecs::system::SystemParam;
 use bevy::gltf::GltfAssetLabel;
 use bevy::prelude::*;
@@ -16,9 +13,6 @@ struct UndergroundEntranceRoot {
 
 #[derive(Component)]
 struct UndergroundEntranceSceneReady;
-
-#[derive(Component)]
-struct UndergroundEntranceCollidersReady;
 
 #[derive(Component)]
 struct UndergroundEntranceConnectorAligned;
@@ -43,10 +37,6 @@ impl MapObject for UndergroundEntrance {
             Name::new(self.name.clone()),
             transform,
             WorldAssetRoot(entrance_scene),
-            ColliderConstructorHierarchy::new(ColliderConstructor::TrimeshFromMesh)
-                .with_constructor_for_name("Door panel left", ColliderConstructor::ConvexHullFromMesh)
-                .with_constructor_for_name("Door panel right", ColliderConstructor::ConvexHullFromMesh),
-            RigidBody::Static,
             MapLoadingDependency,
             UndergroundEntranceRoot {
                 target_transform: transform,
@@ -56,17 +46,15 @@ impl MapObject for UndergroundEntrance {
 }
 
 pub(super) fn register_systems(app: &mut App) {
-    app.add_observer(mark_underground_entrance_scene_ready)
-        .add_observer(mark_underground_entrance_colliders_ready)
-        .add_systems(
-            PostUpdate,
-            (
-                align_underground_entrance_connectors,
-                finish_loading_underground_entrances,
-            )
-                .chain()
-                .after(TransformSystems::Propagate),
-        );
+    app.add_observer(mark_underground_entrance_scene_ready).add_systems(
+        PostUpdate,
+        (
+            align_underground_entrance_connectors,
+            finish_loading_underground_entrances,
+        )
+            .chain()
+            .after(TransformSystems::Propagate),
+    );
 }
 
 fn mark_underground_entrance_scene_ready(
@@ -78,18 +66,6 @@ fn mark_underground_entrance_scene_ready(
         commands
             .entity(world_instance_ready.entity)
             .insert(UndergroundEntranceSceneReady);
-    }
-}
-
-fn mark_underground_entrance_colliders_ready(
-    collider_hierarchy_ready: On<ColliderConstructorHierarchyReady>,
-    entrance_roots: Query<(), With<UndergroundEntranceRoot>>,
-    mut commands: Commands,
-) {
-    if entrance_roots.get(collider_hierarchy_ready.entity).is_ok() {
-        commands
-            .entity(collider_hierarchy_ready.entity)
-            .insert(UndergroundEntranceCollidersReady);
     }
 }
 
@@ -137,13 +113,7 @@ fn align_underground_entrance_connectors(mut context: AlignUndergroundEntranceCo
 }
 
 fn finish_loading_underground_entrances(
-    entrance_roots: Query<
-        Entity,
-        (
-            With<UndergroundEntranceConnectorAligned>,
-            With<UndergroundEntranceCollidersReady>,
-        ),
-    >,
+    entrance_roots: Query<Entity, With<UndergroundEntranceConnectorAligned>>,
     mut commands: Commands,
 ) {
     for entrance_root in &entrance_roots {
@@ -151,8 +121,7 @@ fn finish_loading_underground_entrances(
             .entity(entrance_root)
             .remove::<MapLoadingDependency>()
             .remove::<UndergroundEntranceRoot>()
-            .remove::<UndergroundEntranceConnectorAligned>()
-            .remove::<UndergroundEntranceCollidersReady>();
+            .remove::<UndergroundEntranceConnectorAligned>();
     }
 }
 
