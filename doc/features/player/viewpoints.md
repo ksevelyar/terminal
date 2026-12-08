@@ -23,6 +23,6 @@
 3. The player moves to the second viewpoint and faces its look direction.
 
 ### 4. Restarting selects the first viewpoint
-1. A player selects the second viewpoint on map01.
+1. A player selects the second viewpoint on test-room.
 2. The game ends, and the player presses Space to restart.
 3. The first viewpoint is selected, and the player starts at its position facing its look direction.

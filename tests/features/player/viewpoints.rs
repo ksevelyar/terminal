@@ -116,7 +116,7 @@ fn switching_viewpoints_resets_player_position_and_look_direction() {
 
 #[test]
 fn restarting_selects_the_first_viewpoint() {
-    let mut app = create_test_app("map01");
+    let mut app = create_test_app("test-room");
 
     press_key(&mut app, KeyCode::Period);
     assert_eq!(app.world().resource::<ActiveViewpointIndex>().0, 1);

@@ -1,7 +1,7 @@
 use terminal::app::{build_screenshot_app, fetch_configuration, request_screenshot, wait_screenshot_capture};
 use terminal::enemies::AnimationState;
 use terminal::enemies::{Dying, EnemyActivity, EnemyBehavior, EnemyKind};
-use terminal::maps::{Map, MapBuilder, build_intro, build_map01};
+use terminal::maps::{Map, MapBuilder, build_intro, build_test_room};
 use terminal::player::{Player, PlayerCamera, compute_look_angles};
 use terminal::ragdoll::{OwnedByCharacter, RagdollBodyPart};
 
@@ -22,7 +22,7 @@ const COLLIDER_RENDER_HEIGHT: u32 = 1440;
 #[derive(Clone, Copy)]
 enum ScreenshotScenario {
     Intro,
-    Map01,
+    TestRoom,
     GunnerColliders,
     GunnersRagdoll,
 }
@@ -31,7 +31,7 @@ impl ScreenshotScenario {
     fn parse(argument: Option<String>) -> Self {
         match argument.as_deref().unwrap_or("intro") {
             "intro" => Self::Intro,
-            "map01" => Self::Map01,
+            "test-room" => Self::TestRoom,
             "gunner-colliders" => Self::GunnerColliders,
             "gunners-ragdoll" => Self::GunnersRagdoll,
             scenario => panic!("unknown screenshot scenario: {scenario}"),
@@ -97,8 +97,14 @@ fn main() {
         ScreenshotScenario::Intro => {
             run_regular_screenshot(build_intro(), configuration, RENDER_WIDTH, RENDER_HEIGHT, "intro");
         }
-        ScreenshotScenario::Map01 => {
-            run_regular_screenshot(build_map01(), configuration, RENDER_WIDTH, RENDER_HEIGHT, "map01");
+        ScreenshotScenario::TestRoom => {
+            run_regular_screenshot(
+                build_test_room(),
+                configuration,
+                RENDER_WIDTH,
+                RENDER_HEIGHT,
+                "test-room",
+            );
         }
         ScreenshotScenario::GunnerColliders => run_regular_screenshot(
             build_gunner_colliders_map(),

@@ -11,7 +11,6 @@ mod features {
         mod assembly;
         mod door;
         mod hanging_lamps;
-        mod map_objects;
         mod path_finding;
     }
 

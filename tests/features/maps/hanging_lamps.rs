@@ -2,7 +2,7 @@ use avian3d::prelude::*;
 use bevy::prelude::*;
 use std::time::Duration;
 use terminal::app::build_test_app;
-use terminal::maps::build_map01;
+use terminal::maps::build_test_room;
 
 use super::super::support;
 use super::super::support::{FIXED_TIMESTEP_SECONDS, find_named_body, shoot_entity};
@@ -85,7 +85,7 @@ const MINIMUM_COMPLETE_SWING_COUNT: usize = 5;
 
 fn create_lamp_test_app() -> App {
     let fixed_timestep = Duration::from_secs_f64(FIXED_TIMESTEP_SECONDS);
-    let mut app = build_test_app(build_map01());
+    let mut app = build_test_app(build_test_room());
     app.insert_resource(Time::<Fixed>::from_duration(fixed_timestep));
     app
 }

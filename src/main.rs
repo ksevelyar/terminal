@@ -9,7 +9,7 @@ fn main() -> std::process::ExitCode {
         })
         .unwrap_or_else(|| "intro".to_owned());
     let Some(map) = terminal::maps::build_named_map(&map_name) else {
-        eprintln!("unknown map name '{map_name}'. Available maps: intro, map01");
+        eprintln!("unknown map name '{map_name}'. Available maps: intro, test-room");
         return std::process::ExitCode::FAILURE;
     };
     let configuration = terminal::app::fetch_configuration();

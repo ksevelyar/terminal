@@ -7,7 +7,7 @@ use avian3d::prelude::*;
 use bevy::prelude::*;
 use terminal::app::{Configuration, build_screenshot_app, request_screenshot, wait_screenshot_capture};
 use terminal::enemies::{EnemyBehavior, EnemyKind};
-use terminal::maps::{Map, MapBuilder, build_map01};
+use terminal::maps::{Map, MapBuilder, build_test_room};
 use terminal::player::PlayerCamera;
 use terminal::shooting::Gun;
 
@@ -33,11 +33,11 @@ fn build_gunner_colliders_map() -> Map {
 }
 
 #[test]
-fn screenshot_app_captures_map01_frame() {
-    let screenshot_dir = create_temp_screenshot_dir("map01");
+fn screenshot_app_captures_test_room_frame() {
+    let screenshot_dir = create_temp_screenshot_dir("test-room");
     let viewpoint = "control-room-entrance".to_owned();
     let mut app = build_screenshot_app(
-        build_map01(),
+        build_test_room(),
         Configuration {
             viewpoint: Some(viewpoint),
             ..default()
@@ -45,7 +45,7 @@ fn screenshot_app_captures_map01_frame() {
         RENDER_WIDTH,
         RENDER_HEIGHT,
         screenshot_dir.to_string_lossy().into_owned(),
-        "map01",
+        "test-room",
     );
     request_screenshot(app.world_mut());
 
@@ -95,7 +95,7 @@ fn screenshot_app_captures_map01_frame() {
         1,
         "expected exactly one screenshot in {screenshot_dir:?}, got {entries:?}"
     );
-    let expected_name = format!("{}-map01-control-room-entrance.png", env!("CARGO_PKG_VERSION"));
+    let expected_name = format!("{}-test-room-control-room-entrance.png", env!("CARGO_PKG_VERSION"));
     assert_eq!(
         entries[0].file_name().unwrap().to_string_lossy(),
         expected_name,
@@ -149,7 +149,7 @@ fn screenshot_app_captures_the_intro_dunes_viewpoint_by_name() {
 fn screenshot_app_panics_with_available_viewpoints_for_an_unknown_name() {
     let screenshot_dir = create_temp_screenshot_dir("unknown-viewpoint");
     let _screenshot_app = build_screenshot_app(
-        build_map01(),
+        build_test_room(),
         Configuration {
             viewpoint: Some("dunes".to_owned()),
             ..default()
@@ -157,7 +157,7 @@ fn screenshot_app_panics_with_available_viewpoints_for_an_unknown_name() {
         RENDER_WIDTH,
         RENDER_HEIGHT,
         screenshot_dir.to_string_lossy().into_owned(),
-        "map01",
+        "test-room",
     );
 }
 

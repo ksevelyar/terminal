@@ -1,12 +1,11 @@
 mod door;
 mod entrance;
-mod gltf;
 mod hanging_lamp;
 mod intro;
-mod map01;
 mod meshes;
 mod moon;
 mod structure;
+mod test_room;
 
 use bevy::light::FogVolume;
 use bevy::prelude::*;
@@ -15,7 +14,6 @@ use bevy::transform::TransformSystems;
 use crate::enemies::{EnemyBehavior, EnemyKind, EnemySpawnConfiguration, spawn_enemy};
 use crate::player;
 
-pub use gltf::{CardboardBox, Desk, Jerrycan, Laptop, PlasticBottleGallon, PowerBox, Stool, StorageRack};
 pub use hanging_lamp::HangingLamp;
 pub use structure::{Ceiling, Floor, Wall};
 
@@ -29,6 +27,7 @@ impl Plugin for MapsPlugin {
         entrance::register_systems(app);
         door::register_systems(app);
         intro::register_systems(app);
+        test_room::register_systems(app);
         app.add_systems(Startup, spawn_map.before(player::setup_player))
             .add_systems(
                 FixedPostUpdate,
@@ -41,14 +40,14 @@ pub fn build_intro() -> Map {
     intro::build_map()
 }
 
-pub fn build_map01() -> Map {
-    map01::build_map()
+pub fn build_test_room() -> Map {
+    test_room::build_map()
 }
 
 pub fn build_named_map(name: &str) -> Option<Map> {
     match name {
         "intro" => Some(build_intro()),
-        "map01" => Some(build_map01()),
+        "test-room" => Some(build_test_room()),
         _ => None,
     }
 }

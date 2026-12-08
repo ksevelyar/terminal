@@ -7,10 +7,10 @@
 * Collision inspection screenshots hide weapons and show inspection visuals.
 
 ## Behaviour scenarios
-### 1. The screenshot app captures a map01 frame
-1. Select the `control-room-entrance` viewpoint on map01 and request a 64 by 64 screenshot.
+### 1. The screenshot app captures a test-room frame
+1. Select the `control-room-entrance` viewpoint on test-room and request a 64 by 64 screenshot.
 2. An image is captured from the selected viewpoint. It is not uniformly colored or black.
-3. One file named `<version>-map01-control-room-entrance.png` is saved.
+3. One file named `<version>-test-room-control-room-entrance.png` is saved.
 
 ### 2. The screenshot app captures the intro dunes viewpoint by name
 1. Select the `dunes` viewpoint on the intro map and request a screenshot.
@@ -18,7 +18,7 @@
 3. A file named `<version>-intro-dunes.png` is saved.
 
 ### 3. The screenshot app reports available viewpoints for an unknown name
-1. Select the `dunes` viewpoint for map01, which has no viewpoint by that name.
+1. Select the `dunes` viewpoint for test-room, which has no viewpoint by that name.
 2. The screenshot app reports that `dunes` is an unknown viewpoint.
 
 ### 4. A collision inspection screenshot hides the player weapon
