@@ -1,39 +1,41 @@
-use avian3d::prelude::{ColliderConstructor, ColliderConstructorHierarchy, RigidBody};
+use avian3d::prelude::{
+    ColliderConstructor, ColliderConstructorHierarchy, ColliderConstructorHierarchyReady, RigidBody,
+};
 use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use bevy::world_serialization::{WorldAssetRoot, WorldInstanceReady};
 
 use super::entrance::UndergroundEntrance;
 use super::moon::Moon;
-use super::{
-    Map, MapLoadingDependency, MapObject, ObjectSpawn, PlayerPosition, SandField, SpawnContext, TerrainCutout,
-};
+use super::{Map, MapLoadingDependency, MapObject, ObjectSpawn, PlayerPosition, SpawnContext};
 
 struct Tower;
 
 pub(super) fn register_systems(app: &mut App) {
-    app.add_observer(mark_terrain_cutout_scene_ready).add_systems(
-        PostUpdate,
-        spawn_sand_field_from_terrain_cutout.after(TransformSystems::Propagate),
-    );
+    app.add_observer(mark_tower_scene_ready)
+        .add_observer(mark_tower_colliders_ready)
+        .add_systems(
+            PostUpdate,
+            (spawn_underground_levels, finish_loading_tower)
+                .chain()
+                .after(TransformSystems::Propagate),
+        );
 }
 
 #[derive(Component)]
-struct SpawnSandFieldFromTerrainCutout {
-    radius: f32,
-}
+struct TowerRoot;
 
 #[derive(Component)]
-struct TerrainCutoutSceneReady;
+struct TowerCollidersReady;
+
+#[derive(Component)]
+struct TowerLevelsSpawned;
+
+#[derive(Component)]
+struct TowerSceneReady;
 
 pub(super) fn build_map() -> Map {
-    let tower_horizontal_position = Vec2::new(0.0, -72.0);
-    let tower_base_height = SandField::calculate_height_at(tower_horizontal_position);
-    let tower_base_position = Vec3::new(
-        tower_horizontal_position.x,
-        tower_base_height,
-        tower_horizontal_position.y,
-    );
+    let tower_base_position = Vec3::new(0.0, 0.0, -72.0);
     let viewpoints = vec![
         PlayerPosition {
             label: "tower",
@@ -87,8 +89,7 @@ pub(super) fn build_map() -> Map {
 
 impl MapObject for Tower {
     fn spawn(&self, context: &mut SpawnContext, transform: Transform) {
-        let tower_scene = context.asset_server.load("models/intro-tower.glb#Scene0");
-        let sand_field_radius = 300.0;
+        let tower_scene = context.asset_server.load("levels/intro/intro-tower.glb#Scene0");
 
         context.commands.spawn((
             WorldAssetRoot(tower_scene),
@@ -97,31 +98,51 @@ impl MapObject for Tower {
                 .with_constructor_for_name("Door panel right", ColliderConstructor::ConvexHullFromMesh),
             RigidBody::Static,
             MapLoadingDependency,
-            SpawnSandFieldFromTerrainCutout {
-                radius: sand_field_radius,
-            },
+            TowerRoot,
             Name::new("Intro tower"),
             transform,
         ));
     }
 }
 
-fn mark_terrain_cutout_scene_ready(
+fn mark_tower_scene_ready(
     world_instance_ready: On<WorldInstanceReady>,
-    tower_roots: Query<(), With<SpawnSandFieldFromTerrainCutout>>,
+    tower_roots: Query<(), With<TowerRoot>>,
     mut commands: Commands,
 ) {
     if tower_roots.get(world_instance_ready.entity).is_ok() {
+        commands.entity(world_instance_ready.entity).insert(TowerSceneReady);
+    }
+}
+
+fn mark_tower_colliders_ready(
+    event: On<ColliderConstructorHierarchyReady>,
+    tower_roots: Query<(), With<TowerRoot>>,
+    mut commands: Commands,
+) {
+    if tower_roots.get(event.entity).is_ok() {
+        commands.entity(event.entity).insert(TowerCollidersReady);
+    }
+}
+
+fn finish_loading_tower(
+    roots: Query<Entity, (With<TowerLevelsSpawned>, With<TowerCollidersReady>)>,
+    mut commands: Commands,
+) {
+    for root in &roots {
         commands
-            .entity(world_instance_ready.entity)
-            .insert(TerrainCutoutSceneReady);
+            .entity(root)
+            .remove::<MapLoadingDependency>()
+            .remove::<TowerRoot>()
+            .remove::<TowerLevelsSpawned>()
+            .remove::<TowerCollidersReady>();
     }
 }
 
 #[derive(SystemParam)]
-struct SpawnSandFieldFromTerrainCutoutContext<'w, 's> {
+struct SpawnUndergroundLevelsContext<'w, 's> {
     commands: Commands<'w, 's>,
-    tower_roots: Query<'w, 's, (Entity, &'static SpawnSandFieldFromTerrainCutout), With<TerrainCutoutSceneReady>>,
+    tower_roots: Query<'w, 's, Entity, With<TowerSceneReady>>,
     descendants: Query<'w, 's, &'static Children>,
     names: Query<'w, 's, &'static Name>,
     global_transforms: Query<'w, 's, &'static GlobalTransform>,
@@ -131,7 +152,7 @@ struct SpawnSandFieldFromTerrainCutoutContext<'w, 's> {
     materials: ResMut<'w, Assets<StandardMaterial>>,
 }
 
-fn spawn_sand_field_from_terrain_cutout(mut context: SpawnSandFieldFromTerrainCutoutContext) {
+fn spawn_underground_levels(mut context: SpawnUndergroundLevelsContext) {
     let mut spawn_context = SpawnContext::new(
         &mut context.commands,
         &context.asset_server,
@@ -139,18 +160,12 @@ fn spawn_sand_field_from_terrain_cutout(mut context: SpawnSandFieldFromTerrainCu
         &mut context.images,
         &mut context.materials,
     );
-    for (tower_root, sand_field_spawn) in &context.tower_roots {
-        let terrain_cutout_vertices = collect_terrain_cutout_vertices(
-            tower_root,
-            &context.descendants,
-            &context.names,
-            &context.global_transforms,
-        );
+    for tower_root in &context.tower_roots {
         let entrance_asset_mapping = [
-            ("Level -1", "models/2-corridors.glb"),
-            ("Level -2", "models/entrance-to-underground-level.glb"),
-            ("Level -3", "models/entrance-to-underground-level.glb"),
-            ("Level -4", "models/entrance-to-underground-level.glb"),
+            ("Level -1", "levels/intro/2-corridors.glb"),
+            ("Level -2", "levels/intro/entrance-to-underground-level.glb"),
+            ("Level -3", "levels/intro/entrance-to-underground-level.glb"),
+            ("Level -4", "levels/intro/entrance-to-underground-level.glb"),
         ];
         for (level_marker_name, entrance_asset_path) in entrance_asset_mapping {
             let level_marker =
@@ -164,15 +179,11 @@ fn spawn_sand_field_from_terrain_cutout(mut context: SpawnSandFieldFromTerrainCu
             entrance.spawn(&mut spawn_context, level_marker_transform.compute_transform());
         }
 
-        let sand_field =
-            SandField::create(sand_field_spawn.radius).with_cutout(TerrainCutout::new(terrain_cutout_vertices));
-        sand_field.spawn(&mut spawn_context, Transform::IDENTITY);
         spawn_context
             .commands
             .entity(tower_root)
-            .remove::<SpawnSandFieldFromTerrainCutout>()
-            .remove::<MapLoadingDependency>()
-            .remove::<TerrainCutoutSceneReady>();
+            .remove::<TowerSceneReady>()
+            .insert(TowerLevelsSpawned);
     }
 }
 
@@ -197,60 +208,4 @@ fn find_named_tower_descendant(
         }
     }
     panic!("intro tower scene should contain a {expected_name} marker");
-}
-
-fn collect_terrain_cutout_vertices(
-    tower_root: Entity,
-    descendants: &Query<&Children>,
-    names: &Query<&Name>,
-    global_transforms: &Query<&GlobalTransform>,
-) -> Vec<Vec2> {
-    let mut entities_to_visit = descendants
-        .get(tower_root)
-        .map_or_default(|child_entities| child_entities.iter().collect::<Vec<_>>());
-    let terrain_cutout_entity = loop {
-        let Some(entity) = entities_to_visit.pop() else {
-            panic!("intro tower scene should contain a Terrain cutout marker");
-        };
-        if let Ok(child_entities) = descendants.get(entity) {
-            entities_to_visit.extend(child_entities.iter());
-        }
-        if names
-            .get(entity)
-            .is_ok_and(|entity_name| entity_name.as_str() == "Terrain cutout")
-        {
-            break entity;
-        }
-    };
-    let terrain_cutout_children = descendants
-        .get(terrain_cutout_entity)
-        .map_or_default(|child_entities| child_entities.iter().collect::<Vec<_>>());
-    let required_vertex_count = 8;
-    let terrain_cutout_vertices = (0..required_vertex_count)
-        .map(|vertex_index| {
-            let required_vertex_name = format!("Terrain cutout vertex {vertex_index:02}");
-            let vertex_entity = terrain_cutout_children
-                .iter()
-                .copied()
-                .find(|child_entity| {
-                    names
-                        .get(*child_entity)
-                        .is_ok_and(|entity_name| entity_name.as_str() == required_vertex_name)
-                })
-                .unwrap_or_else(|| {
-                    panic!("intro tower scene should contain terrain cutout vertex {vertex_index:02}");
-                });
-            global_transforms
-                .get(vertex_entity)
-                .expect("terrain cutout vertex should have a global transform")
-                .translation()
-                .xz()
-        })
-        .collect::<Vec<_>>();
-    assert_eq!(
-        terrain_cutout_children.len(),
-        required_vertex_count,
-        "intro tower scene should contain exactly eight direct children under the Terrain cutout marker"
-    );
-    terrain_cutout_vertices
 }

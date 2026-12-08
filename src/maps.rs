@@ -6,7 +6,6 @@ mod intro;
 mod map01;
 mod meshes;
 mod moon;
-mod sandfield;
 mod structure;
 
 use bevy::light::FogVolume;
@@ -18,7 +17,6 @@ use crate::player;
 
 pub use gltf::{CardboardBox, Desk, Jerrycan, Laptop, PlasticBottleGallon, PowerBox, Stool, StorageRack};
 pub use hanging_lamp::HangingLamp;
-pub use sandfield::{SandField, SandFieldGeometry, SandFieldSurface, TerrainCutout};
 pub use structure::{Ceiling, Floor, Wall};
 
 #[derive(Component)]

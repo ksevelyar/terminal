@@ -81,12 +81,17 @@ fn finish_asset_loading(
 }
 
 fn finish_level_loading(
-    world_assets: Query<(), (With<WorldAssetRoot>, Without<WorldAssetReady>)>,
+    asset_server: Res<AssetServer>,
+    world_assets: Query<(&WorldAssetRoot, Has<WorldAssetReady>)>,
     pending_map_loading_dependencies: Query<(), With<MapLoadingDependency>>,
     mut next_state: ResMut<NextState<GameState>>,
     loading_started: Res<LoadingStarted>,
 ) {
-    if world_assets.is_empty() && pending_map_loading_dependencies.is_empty() {
+    if world_assets
+        .iter()
+        .all(|(world_asset, ready)| ready && asset_server.is_loaded_with_dependencies(world_asset.0.id()))
+        && pending_map_loading_dependencies.is_empty()
+    {
         let elapsed_seconds = loading_started.0.elapsed().as_secs_f32();
         info!("level is rendered in {elapsed_seconds:.2} seconds");
         next_state.set(GameState::Playing);

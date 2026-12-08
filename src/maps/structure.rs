@@ -49,7 +49,7 @@ fn spawn_concrete_cuboid(context: &mut SpawnContext, transform: Transform, size:
 }
 
 pub(super) fn build_concrete_material(context: &mut SpawnContext) -> Handle<StandardMaterial> {
-    let texture_directory = "textures/concrete-floor";
+    let texture_directory = "levels/textures/concrete-floor";
     context.materials.add(StandardMaterial {
         base_color: Color::WHITE,
         base_color_texture: Some(context.asset_server.load(format!("{texture_directory}/base-color.jpg"))),

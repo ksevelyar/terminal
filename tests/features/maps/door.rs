@@ -1,7 +1,7 @@
 use avian3d::prelude::RigidBody;
 use bevy::prelude::*;
 use terminal::app::build_test_app;
-use terminal::maps::{SandField, build_intro};
+use terminal::maps::build_intro;
 use terminal::player::{CameraState, Player, compute_look_angles};
 
 const DOOR_TRIGGER_DISTANCE: f32 = 7.0;
@@ -89,12 +89,7 @@ fn place_player_outside_door(app: &mut App, door_test_fixture: &DoorTestFixture)
     let horizontal_inward_direction = Vec3::new(inward_direction.x, 0.0, inward_direction.z).normalize();
     let exterior_player_position =
         door_test_fixture.connector_center - horizontal_inward_direction * STARTING_DISTANCE_OUTSIDE_DOOR;
-    let exterior_terrain_height = SandField::calculate_height_at(exterior_player_position.xz());
-    let exterior_player_position = Vec3::new(
-        exterior_player_position.x,
-        exterior_terrain_height + 1.9,
-        exterior_player_position.z,
-    );
+    let exterior_player_position = Vec3::new(exterior_player_position.x, 1.9, exterior_player_position.z);
     let player = app
         .world_mut()
         .query_filtered::<Entity, With<Player>>()
