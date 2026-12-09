@@ -3,7 +3,7 @@ use bevy::mesh::{Mesh, Mesh3d, VertexAttributeValues};
 use bevy::prelude::*;
 use std::time::Duration;
 use terminal::app::build_test_app;
-use terminal::enemies::{Enemy, EnemyBehavior, EnemyKind};
+use terminal::enemies::{EnemyBehavior, EnemyKind};
 use terminal::maps::{Map, MapBuilder};
 use terminal::player::{Player, PlayerCamera};
 use terminal::ragdoll::{OwnedByCharacter, RagdollBodyPart};
@@ -11,6 +11,7 @@ use terminal::shooting::{RangedWeapon, Weapon, WeaponFired};
 use terminal::state::GameState;
 
 use super::super::support;
+use super::support::{find_enemy_by_name, find_ragdoll_body};
 
 fn build_map(player_position: Vec3) -> Map {
     let floor_size = Vec3::new(60.0, 0.1, 60.0);
@@ -49,12 +50,6 @@ fn wait_for_inert_ragdoll(app: &mut App, enemy: Entity) {
     panic!("alive enemy ragdoll colliders did not spawn");
 }
 
-fn run_updates(app: &mut App, update_count: usize) {
-    for _ in 0..update_count {
-        app.update();
-    }
-}
-
 fn simulate_gunner() -> (App, Entity) {
     let player_position = Vec3::new(5.0, 0.05, 0.0);
     let fixed_timestep = Duration::from_secs_f64(support::FIXED_TIMESTEP_SECONDS);
@@ -64,29 +59,15 @@ fn simulate_gunner() -> (App, Entity) {
         .resource_mut::<NextState<GameState>>()
         .set(GameState::Paused);
     app.update();
-    let enemy = find_gunner_by_name(&mut app);
+    let enemy = find_enemy_by_name(&mut app, "Gunner 1");
     wait_for_inert_ragdoll(&mut app, enemy);
     app.world_mut()
         .resource_mut::<NextState<GameState>>()
         .set(GameState::Playing);
-    run_updates(&mut app, 160);
+    for _ in 0..160 {
+        app.update();
+    }
     (app, enemy)
-}
-
-fn find_gunner_by_name(app: &mut App) -> Entity {
-    app.world_mut()
-        .query_filtered::<(Entity, &Name), With<Enemy>>()
-        .iter(app.world())
-        .find(|(_, name)| name.as_str() == "Gunner 1")
-        .map_or_else(|| panic!("gunner should spawn with the map"), |(entity, _)| entity)
-}
-
-fn find_ragdoll_body(app: &mut App, enemy: Entity, part: RagdollBodyPart) -> Entity {
-    app.world_mut()
-        .query::<(Entity, &OwnedByCharacter, &RagdollBodyPart)>()
-        .iter(app.world())
-        .find(|(_, owner, body_part)| owner.get_owner() == enemy && **body_part == part)
-        .map_or_else(|| panic!("ragdoll should have {part:?}"), |(entity, _, _)| entity)
 }
 
 fn queue_weapon_at_entity(app: &mut App, weapon: RangedWeapon, target: Entity) {
@@ -136,7 +117,9 @@ fn find_blood_marks(app: &mut App) -> Vec<Entity> {
 fn shoot_gunner_and_find_blood_mark(app: &mut App, enemy: Entity) -> Entity {
     let hit_body = find_ragdoll_body(app, enemy, RagdollBodyPart::Head);
     support::shoot_entity(app, hit_body);
-    run_updates(app, 2);
+    for _ in 0..2 {
+        app.update();
+    }
     let blood_marks = find_blood_marks(app);
     assert_eq!(
         blood_marks.len(),

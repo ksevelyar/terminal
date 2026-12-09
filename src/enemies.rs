@@ -1,6 +1,5 @@
 use avian3d::prelude::{
-    Collider, Gravity, LinearVelocity, MoveAndSlide, Physics, PhysicsTime, Position, RigidBody, Rotation, SpatialQuery,
-    SpatialQueryFilter,
+    Collider, LinearVelocity, Physics, PhysicsTime, Position, RigidBody, Rotation, SpatialQuery, SpatialQueryFilter,
 };
 use bevy::animation::{AnimatedBy, AnimationTargetId};
 use bevy::app::AnimationSystems;
@@ -11,7 +10,7 @@ use rand::RngExt;
 
 use crate::bloodmarks::BloodMarks;
 use crate::health::{CharacterDamaged, CharacterDied, Health};
-use crate::movement::PhysicsWorld;
+use crate::movement::{self, Body, Environment};
 use crate::player::Player;
 use crate::ragdoll::{
     BoneMap, OwnedByCharacter, RagdollBodyPart, RagdollData, exclude_character_bodies, find_part_position,
@@ -622,8 +621,7 @@ type EnemyBehaviorQuery<'world, 'state> = Query<
 #[derive(SystemParam)]
 struct EnemyBehaviorContext<'w, 's> {
     time: Res<'w, Time>,
-    move_and_slide: MoveAndSlide<'w, 's>,
-    gravity: Res<'w, Gravity>,
+    physics: Environment<'w, 's>,
     spatial_query: SpatialQuery<'w, 's>,
     player: EnemyPlayerQuery<'w, 's>,
     owned_bodies: Query<'w, 's, (Entity, &'static OwnedByCharacter)>,
@@ -766,37 +764,33 @@ fn update_enemy_behavior(
             }
             EnemyBehavior::Engaged => continue,
         };
-        let Some(destination) = movement_destination else {
-            activity.state = AnimationState::Idle;
-            continue;
-        };
         let filter = exclude_character_bodies(&[enemy_entity], &context.owned_bodies);
-        let physics_world = PhysicsWorld::new(
-            &context.move_and_slide,
-            context.gravity.0.y,
-            delta_secs,
-            &filter,
-            ENEMY_COLLISION_RADIUS,
-            ENEMY_COLLISION_CENTER_HEIGHT,
-            0.0,
-        );
+        let body = create_enemy_body(&filter);
         move_enemy(
-            &physics_world,
+            &context.physics,
+            &body,
+            delta_secs,
             &mut enemy_transform,
             &mut activity,
             &mut velocity,
-            |enemy_transform, activity, physics_world| {
-                let planar_offset = destination - enemy_transform.translation;
-                let planar_direction = Vec3::new(planar_offset.x, 0.0, planar_offset.z);
+            |enemy_transform, activity, physics, body, velocity| {
+                let Some(destination) = movement_destination else {
+                    activity.state = AnimationState::Idle;
+                    return false;
+                };
+                let planar_direction = (destination - enemy_transform.translation).with_y(0.0);
                 let planar_distance = planar_direction.length();
                 if planar_distance <= DESTINATION_ARRIVAL_DISTANCE {
                     return false;
                 }
                 let direction = planar_direction / planar_distance;
                 enemy_transform.look_to(-direction, Vec3::Y);
-                enemy_transform.translation += physics_world.steer_direction(
+                enemy_transform.translation += steer(
+                    physics,
+                    body,
                     enemy_transform.translation,
-                    direction * (locomotion.move_speed * physics_world.get_delta_secs()),
+                    direction * (locomotion.move_speed * delta_secs),
+                    velocity,
                 );
                 activity.state = AnimationState::Moving;
                 false
@@ -909,24 +903,73 @@ pub(crate) type AliveEnemy = (With<Enemy>, Without<Dying>);
 pub(super) const ENEMY_COLLISION_RADIUS: f32 = 0.35;
 pub(super) const ENEMY_COLLISION_CENTER_HEIGHT: f32 = 1.0;
 
+pub(super) fn create_enemy_body(filter: &SpatialQueryFilter) -> Body<'_> {
+    Body {
+        filter,
+        radius: ENEMY_COLLISION_RADIUS,
+        center_height_offset: ENEMY_COLLISION_CENTER_HEIGHT,
+        rest_offset: 0.0,
+    }
+}
+
+fn steer(physics: &Environment, body: &Body, from: Vec3, desired: Vec3, velocity: LinearVelocity) -> Vec3 {
+    let distance = desired.length();
+    if distance == 0.0 {
+        return Vec3::ZERO;
+    }
+    let direction = desired / distance;
+    for angle in [0.0_f32, 45.0, -45.0, 90.0, -90.0] {
+        let candidate = Quat::from_rotation_y(angle.to_radians()) * direction;
+        let Ok(candidate_direction) = Dir3::new(candidate) else {
+            continue;
+        };
+        let desired = candidate_direction * distance;
+        if movement::is_path_clear(physics, body, from, candidate_direction, 2.0) {
+            return desired;
+        }
+        let mut trial_position = from;
+        let mut trial_velocity = velocity;
+        let mut expected_distance = 0.0;
+        for _ in 0..24 {
+            (trial_position, trial_velocity) =
+                movement::simulate(physics, body, trial_position, trial_velocity, desired, None);
+            expected_distance += distance;
+            if expected_distance >= 1.0 {
+                break;
+            }
+        }
+        if (trial_position - from).dot(*candidate_direction) >= expected_distance * 0.3 {
+            return desired;
+        }
+    }
+    Vec3::ZERO
+}
+
 pub(super) fn move_enemy(
-    physics_world: &PhysicsWorld,
+    physics: &Environment,
+    body: &Body,
+    delta_secs: f32,
     enemy_transform: &mut Transform,
     activity: &mut EnemyActivity,
     velocity: &mut LinearVelocity,
-    update_enemy: impl FnOnce(&mut Transform, &mut EnemyActivity, &PhysicsWorld) -> bool,
+    update_enemy: impl FnOnce(&mut Transform, &mut EnemyActivity, &Environment, &Body, LinearVelocity) -> bool,
 ) -> bool {
     let previous_translation = enemy_transform.translation;
-    let attack_started = update_enemy(enemy_transform, activity, physics_world);
+    let attack_started = update_enemy(enemy_transform, activity, physics, body, *velocity);
     let desired_translation = enemy_transform.translation - previous_translation;
-    enemy_transform.translation = previous_translation + physics_world.slide(previous_translation, desired_translation);
-    physics_world.integrate_fall(velocity, &mut enemy_transform.translation);
+    (enemy_transform.translation, *velocity) = movement::simulate(
+        physics,
+        body,
+        previous_translation,
+        *velocity,
+        desired_translation,
+        None,
+    );
     let horizontal_travel = Vec3::new(
         enemy_transform.translation.x - previous_translation.x,
         0.0,
         enemy_transform.translation.z - previous_translation.z,
     );
-    let delta_secs = physics_world.get_delta_secs();
     let horizontal_run_velocity = if delta_secs > 0.0 {
         horizontal_travel / delta_secs
     } else {

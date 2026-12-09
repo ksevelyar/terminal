@@ -1,6 +1,4 @@
-use avian3d::prelude::{
-    Collider, Gravity, LinearVelocity, MoveAndSlide, Position, RigidBody, Rotation, SpatialQueryFilter,
-};
+use avian3d::prelude::{Collider, LinearVelocity, Position, RigidBody, Rotation, SpatialQueryFilter};
 use bevy::animation::{AnimatedBy, AnimationTargetId};
 use bevy::audio::SpatialListener;
 use bevy::camera::Exposure;
@@ -14,7 +12,7 @@ use bevy::world_serialization::WorldInstanceReady;
 use crate::enemies::Dying;
 use crate::health::{CharacterDied, Health};
 use crate::maps::{ActiveViewpointIndex, Map, PlayerPosition};
-use crate::movement::PhysicsWorld;
+use crate::movement::{self, Body, Environment};
 use crate::ragdoll::{
     BoneMap, LastHitImpact, OwnedByCharacter, RagdollBodyPart, RagdollData, exclude_character_bodies,
     find_part_position, setup_ragdoll,
@@ -46,7 +44,7 @@ impl Plugin for PlayerPlugin {
                 navigate_viewpoints.after(apply_mouse_look),
                 record_player_viewpoint.after(navigate_viewpoints),
                 settle_player_on_startup,
-                move_player,
+                move_player.after(settle_player_on_startup),
                 handle_player_death,
             )
                 .run_if(in_state(GameState::Playing)),
@@ -133,9 +131,12 @@ impl Default for CameraState {
 
 const MOUSE_SENSITIVITY: f32 = 0.003;
 const PLAYER_MOVE_SPEED: f32 = 12.0;
+const PLAYER_JUMP_HEIGHT: f32 = 1.0;
 const CAMERA_PITCH_LIMIT: f32 = std::f32::consts::FRAC_PI_2 - 0.01;
 const PLAYER_COLLISION_RADIUS: f32 = 0.4;
+const PLAYER_COLLISION_HEIGHT: f32 = 2.0;
 const PLAYER_EYE_HEIGHT: f32 = 1.9;
+const PLAYER_COLLISION_CENTER_HEIGHT: f32 = PLAYER_COLLISION_HEIGHT / 2.0 - PLAYER_EYE_HEIGHT;
 const PLAYER_BODY_ASSET_PATH: &str = "characters/bodies/female.gltf";
 const PLAYER_ANIMATION_ASSET_PATH: &str = "characters/animations/ual1-standard.glb";
 const PLAYER_BODY_CAMERA_OFFSET: Vec3 = Vec3::new(0.0, -1.85, 0.3);
@@ -533,24 +534,15 @@ pub fn reset_player(
     camera_transform.rotation = Quat::from_euler(EulerRot::YXZ, 0.0, pitch, 0.0);
 }
 
-pub fn settle_player_on_startup(
+fn settle_player_on_startup(
     mut player: Query<(Entity, &mut Transform, &mut LinearVelocity), Added<Player>>,
-    move_and_slide: MoveAndSlide,
+    physics: Environment,
     owned_bodies: Query<(Entity, &OwnedByCharacter)>,
     player_children: Query<&Children>,
 ) {
     for (player_entity, mut transform, mut velocity) in &mut player {
         let filter = exclude_player_bodies(player_entity, &owned_bodies, &player_children);
-        let physics_world = PhysicsWorld::new(
-            &move_and_slide,
-            0.0,
-            0.0,
-            &filter,
-            PLAYER_COLLISION_RADIUS,
-            0.0,
-            PLAYER_EYE_HEIGHT,
-        );
-        if let Some(ground_height) = physics_world.find_ground_height(transform.translation) {
+        if let Some(ground_height) = movement::find_ground_height(&physics, &filter, transform.translation) {
             transform.translation.y = ground_height + PLAYER_EYE_HEIGHT;
             velocity.y = 0.0;
         }
@@ -630,11 +622,10 @@ fn record_player_viewpoint(
     );
 }
 
-pub fn move_player(
+pub(crate) fn move_player(
     keyboard: Res<ButtonInput<KeyCode>>,
     time: Res<Time>,
-    move_and_slide: MoveAndSlide,
-    gravity: Res<Gravity>,
+    physics: Environment,
     owned_bodies: Query<(Entity, &OwnedByCharacter)>,
     player_children: Query<&Children>,
     mut query: Query<
@@ -670,24 +661,26 @@ pub fn move_player(
     }
 
     let filter = exclude_player_bodies(player_entity, &owned_bodies, &player_children);
-    let physics_world = PhysicsWorld::new(
-        &move_and_slide,
-        gravity.0.y,
-        time.delta_secs(),
-        &filter,
-        PLAYER_COLLISION_RADIUS,
-        0.0,
-        PLAYER_EYE_HEIGHT,
-    );
+    let body = Body {
+        filter: &filter,
+        radius: PLAYER_COLLISION_RADIUS,
+        center_height_offset: PLAYER_COLLISION_CENTER_HEIGHT,
+        rest_offset: PLAYER_EYE_HEIGHT,
+    };
 
-    locomotion.is_moving = false;
-    if movement_direction != Vec3::ZERO {
-        let desired_translation = movement_direction.normalize() * PLAYER_MOVE_SPEED * time.delta_secs();
-        let position = transform.translation;
-        let actual_translation = physics_world.slide(position, desired_translation);
-        let minimum_movement_distance_squared = 0.000_001;
-        locomotion.is_moving = actual_translation.xz().length_squared() > minimum_movement_distance_squared;
-        transform.translation += actual_translation;
-    }
-    physics_world.integrate_fall(&mut velocity, &mut transform.translation);
+    let desired_translation = movement_direction.normalize_or_zero() * PLAYER_MOVE_SPEED * time.delta_secs();
+    let previous_translation = transform.translation;
+    let jump_height = (keyboard.just_pressed(KeyCode::Space) || keyboard.just_pressed(KeyCode::Backspace))
+        .then_some(PLAYER_JUMP_HEIGHT);
+    (transform.translation, *velocity) = movement::simulate(
+        &physics,
+        &body,
+        transform.translation,
+        *velocity,
+        desired_translation,
+        jump_height,
+    );
+    let minimum_movement_distance_squared = 0.000_001;
+    locomotion.is_moving =
+        (transform.translation - previous_translation).xz().length_squared() > minimum_movement_distance_squared;
 }

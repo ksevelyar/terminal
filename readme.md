@@ -4,4 +4,5 @@
 
 ## Documentation
 * [Contributing](doc/contributing.md)
+* [Command-line usage](doc/cli.md)
 * [Features](doc/features/)

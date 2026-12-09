@@ -1,13 +1,13 @@
-use avian3d::prelude::{Gravity, LinearVelocity, MoveAndSlide};
+use avian3d::prelude::LinearVelocity;
 use bevy::prelude::*;
 
 use super::{
-    AliveEnemy, AnimationState, ENEMY_COLLISION_CENTER_HEIGHT, ENEMY_COLLISION_RADIUS, EnemyActivity, EnemyBehavior,
-    EnemyDefinition, EnemyLocomotion, EnemyRig, EnemySenses, EnemySpawnConfiguration, EquippedWeapon, Seed,
-    deliver_pending_melee_hit, flatten_direction, move_enemy, spawn_enemy_base,
+    AliveEnemy, AnimationState, EnemyActivity, EnemyBehavior, EnemyDefinition, EnemyLocomotion, EnemyRig, EnemySenses,
+    EnemySpawnConfiguration, EquippedWeapon, Seed, create_enemy_body, deliver_pending_melee_hit, flatten_direction,
+    move_enemy, spawn_enemy_base, steer,
 };
 use crate::health::CharacterDamaged;
-use crate::movement::PhysicsWorld;
+use crate::movement::{Body, Environment};
 use crate::player::Player;
 use crate::ragdoll::{OwnedByCharacter, exclude_character_bodies};
 use crate::shooting::{MeleeWeapon, Weapon};
@@ -116,7 +116,7 @@ pub(super) fn spawn(
     fighter_entity
 }
 
-type FighterMovementContext<'world, 'state> = (Res<'world, Time>, MoveAndSlide<'world, 'state>, Res<'world, Gravity>);
+type FighterMovementContext<'world, 'state> = (Res<'world, Time>, Environment<'world, 'state>);
 type PlayerTargetQuery<'world, 'state> =
     Query<'world, 'state, (Entity, &'static Transform), (With<Player>, Without<super::Enemy>)>;
 #[derive(Component)]
@@ -138,7 +138,7 @@ type FighterQuery<'world, 'state> = Query<
 >;
 
 fn update_fighters(
-    (time, move_and_slide, gravity): FighterMovementContext,
+    (time, physics): FighterMovementContext,
     player: PlayerTargetQuery,
     owned_bodies: Query<(Entity, &OwnedByCharacter)>,
     mut fighters: FighterQuery,
@@ -166,26 +166,21 @@ fn update_fighters(
             &mut character_damaged,
         );
         let filter = exclude_character_bodies(&[fighter_entity], &owned_bodies);
-        let physics_world = PhysicsWorld::new(
-            &move_and_slide,
-            gravity.0.y,
-            delta_secs,
-            &filter,
-            ENEMY_COLLISION_RADIUS,
-            ENEMY_COLLISION_CENTER_HEIGHT,
-            0.0,
-        );
+        let body = create_enemy_body(&filter);
         let attack_started = move_enemy(
-            &physics_world,
+            &physics,
+            &body,
+            delta_secs,
             &mut fighter_transform,
             &mut activity,
             &mut velocity,
-            |fighter_transform, activity, physics_world| {
+            |fighter_transform, activity, physics, body, velocity| {
                 fighter.update(
                     player_transform,
                     fighter_transform,
                     activity,
-                    physics_world,
+                    (physics, body, delta_secs),
+                    velocity,
                     attack_jitter.0,
                 )
             },
@@ -202,7 +197,8 @@ impl Fighter {
         player: &Transform,
         enemy: &mut Transform,
         activity: &mut EnemyActivity,
-        physics_world: &PhysicsWorld,
+        (physics, body, delta_secs): (&Environment, &Body, f32),
+        velocity: LinearVelocity,
         attack_cooldown_multiplier: f32,
     ) -> bool {
         let Some((direction, distance)) = flatten_direction(player, enemy) else {
@@ -217,9 +213,12 @@ impl Fighter {
         } else {
             activity.state = AnimationState::Moving;
             enemy.look_to(-direction, Vec3::Y);
-            enemy.translation += physics_world.steer_direction(
+            enemy.translation += steer(
+                physics,
+                body,
                 enemy.translation,
-                direction * (self.move_speed * physics_world.get_delta_secs()),
+                direction * (self.move_speed * delta_secs),
+                velocity,
             );
             false
         }

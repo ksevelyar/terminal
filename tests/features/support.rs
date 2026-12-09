@@ -6,9 +6,21 @@ use bevy::prelude::*;
 use bevy::time::TimeUpdateStrategy;
 use std::collections::{HashSet, VecDeque};
 use std::time::Duration;
+use terminal::app::build_test_app;
+use terminal::maps::Map;
 use terminal::player::Player;
 
 pub const FIXED_TIMESTEP_SECONDS: f64 = 1.0 / 64.0;
+pub const TEST_ROOM_STEP_HEIGHT: f32 = 11.5 / 58.0;
+
+pub fn prepare_movement_test(map: Map) -> App {
+    let mut app = build_test_app(map);
+    app.insert_resource(Time::<Fixed>::from_duration(Duration::from_secs_f64(
+        FIXED_TIMESTEP_SECONDS,
+    )));
+    app.update();
+    app
+}
 
 pub fn find_named_body(app: &mut App, body_name: &str) -> Entity {
     app.world_mut()

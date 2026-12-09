@@ -70,7 +70,14 @@ fn firing_pistol_shows_muzzle_flash() {
             window: Entity::PLACEHOLDER,
         });
     let shot_time = app.world().resource::<Time>().elapsed();
-    while app.world().resource::<Time>().elapsed() - shot_time < Duration::from_millis(200) {
+    while app
+        .world()
+        .resource::<Time>()
+        .elapsed()
+        .checked_sub(shot_time)
+        .expect("elapsed time should not move backward")
+        < Duration::from_millis(200)
+    {
         app.update();
     }
     assert_eq!(app.world().get::<Visibility>(muzzle_flash), Some(&Visibility::Hidden));

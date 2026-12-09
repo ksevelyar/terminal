@@ -1,4 +1,4 @@
-use avian3d::prelude::{Gravity, LinearVelocity, MoveAndSlide, Position};
+use avian3d::prelude::{LinearVelocity, Position};
 use bevy::ecs::system::SystemParam;
 use bevy::mesh::skinning::SkinnedMesh;
 use bevy::prelude::*;
@@ -6,11 +6,11 @@ use bevy::world_serialization::{WorldAssetRoot, WorldInstanceReady};
 use rand::{RngExt, SeedableRng, rngs::StdRng};
 
 use super::{
-    AliveEnemy, AnimationState, BoneMap, ENEMY_COLLISION_CENTER_HEIGHT, ENEMY_COLLISION_RADIUS, EnemyActivity,
-    EnemyBehavior, EnemyDefinition, EnemyLocomotion, EnemyRig, EnemySenses, EnemySpawnConfiguration, EnemyWeapon,
-    EquippedWeapon, Seed, find_character_part_position, flatten_direction, move_enemy, spawn_enemy_base,
+    AliveEnemy, AnimationState, BoneMap, EnemyActivity, EnemyBehavior, EnemyDefinition, EnemyLocomotion, EnemyRig,
+    EnemySenses, EnemySpawnConfiguration, EnemyWeapon, EquippedWeapon, Seed, create_enemy_body,
+    find_character_part_position, flatten_direction, move_enemy, spawn_enemy_base, steer,
 };
-use crate::movement::PhysicsWorld;
+use crate::movement::{Body, Environment};
 use crate::player::Player;
 use crate::ragdoll::{OwnedByCharacter, RagdollBodyPart, RagdollData, exclude_character_bodies};
 use crate::shooting::{Magazine, RangedWeapon, Weapon, WeaponFired, WeaponFiringSystems, WeaponReloadStarted};
@@ -202,7 +202,7 @@ pub(super) fn spawn(
     gunner_entity
 }
 
-type GunnerMovementContext<'world, 'state> = (Res<'world, Time>, MoveAndSlide<'world, 'state>, Res<'world, Gravity>);
+type GunnerMovementContext<'world, 'state> = (Res<'world, Time>, Environment<'world, 'state>);
 type PlayerTargetQuery<'world, 'state> =
     Query<'world, 'state, (Entity, &'static Transform), (With<Player>, Without<super::Enemy>)>;
 type GunnerWeaponContext<'world, 'state> = (
@@ -244,7 +244,7 @@ type GunnerQuery<'world, 'state> = Query<
 >;
 
 fn update_gunners(
-    (time, move_and_slide, gravity): GunnerMovementContext,
+    (time, physics): GunnerMovementContext,
     player: PlayerTargetQuery,
     player_children: Query<&Children>,
     owned_bodies: Query<(Entity, &OwnedByCharacter)>,
@@ -272,22 +272,22 @@ fn update_gunners(
             continue;
         }
         let filter = exclude_character_bodies(&[gunner_entity], &owned_bodies);
-        let physics_world = PhysicsWorld::new(
-            &move_and_slide,
-            gravity.0.y,
-            delta_secs,
-            &filter,
-            ENEMY_COLLISION_RADIUS,
-            ENEMY_COLLISION_CENTER_HEIGHT,
-            0.0,
-        );
+        let body = create_enemy_body(&filter);
         let player_is_in_attack_range = move_enemy(
-            &physics_world,
+            &physics,
+            &body,
+            delta_secs,
             &mut gunner_transform,
             &mut activity,
             &mut velocity,
-            |gunner_transform, activity, physics_world| {
-                gunner.update(player_transform, gunner_transform, activity, physics_world)
+            |gunner_transform, activity, physics, body, velocity| {
+                gunner.update(
+                    player_transform,
+                    gunner_transform,
+                    activity,
+                    (physics, body, delta_secs),
+                    velocity,
+                )
             },
         );
         if !player_is_in_attack_range {
@@ -434,7 +434,8 @@ impl Gunner {
         player: &Transform,
         enemy: &mut Transform,
         activity: &mut EnemyActivity,
-        physics_world: &PhysicsWorld,
+        (physics, body, delta_secs): (&Environment, &Body, f32),
+        velocity: LinearVelocity,
     ) -> bool {
         let Some((direction, distance)) = flatten_direction(player, enemy) else {
             return false;
@@ -442,16 +443,22 @@ impl Gunner {
         if distance < self.flee_distance {
             let away_direction = -direction;
             enemy.look_to(-direction, Vec3::Y);
-            enemy.translation += physics_world.steer_direction(
+            enemy.translation += steer(
+                physics,
+                body,
                 enemy.translation,
-                away_direction * (self.move_speed * physics_world.get_delta_secs()),
+                away_direction * (self.move_speed * delta_secs),
+                velocity,
             );
             activity.state = AnimationState::Moving;
         } else if distance > self.attack_distance {
             enemy.look_to(-direction, Vec3::Y);
-            enemy.translation += physics_world.steer_direction(
+            enemy.translation += steer(
+                physics,
+                body,
                 enemy.translation,
-                direction * (self.move_speed * physics_world.get_delta_secs()),
+                direction * (self.move_speed * delta_secs),
+                velocity,
             );
             activity.state = AnimationState::Moving;
         } else {

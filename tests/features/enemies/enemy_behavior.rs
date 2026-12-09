@@ -2,7 +2,7 @@ use bevy::prelude::*;
 use bevy::time::TimeUpdateStrategy;
 use std::time::Duration;
 use terminal::app::build_test_app;
-use terminal::enemies::{AnimationState, Enemy, EnemyActivity, EnemyBehavior, EnemyKind};
+use terminal::enemies::{AnimationState, EnemyActivity, EnemyBehavior, EnemyKind};
 use terminal::health::{CharacterDamaged, Health};
 use terminal::maps::{Map, MapBuilder};
 use terminal::player::Player;
@@ -10,6 +10,7 @@ use terminal::shooting::{RangedWeapon, Weapon, WeaponFired};
 use terminal::state::GameState;
 
 use super::super::support::FIXED_TIMESTEP_SECONDS;
+use super::support::find_enemy_by_name;
 
 const ENEMY_POSITION: Vec3 = Vec3::new(0.0, 0.05, 0.0);
 const HIDDEN_PLAYER_POSITION: Vec3 = Vec3::new(8.0, 0.05, 8.0);
@@ -56,13 +57,6 @@ fn create_enemy_app(kind: EnemyKind, positions: Vec<Vec3>, enemy_look_at: Vec3, 
     app
 }
 
-fn find_enemy(app: &mut App) -> Entity {
-    app.world_mut()
-        .query_filtered::<Entity, With<Enemy>>()
-        .single(app.world())
-        .expect("one enemy should spawn")
-}
-
 fn find_player(app: &mut App) -> Entity {
     app.world_mut()
         .query_filtered::<Entity, With<Player>>()
@@ -90,11 +84,9 @@ fn read_health(app: &App, entity: Entity) -> f32 {
 }
 
 fn move_player(app: &mut App, player: Entity, position: Vec3) {
-    app.world_mut()
-        .entity_mut(player)
-        .get_mut::<Transform>()
-        .expect("player transform")
-        .translation = position;
+    let mut transform = app.world_mut().get_mut::<Transform>(player).expect("player transform");
+    transform.translation.x = position.x;
+    transform.translation.z = position.z;
 }
 
 fn send_gunshot(app: &mut App, origin: Vec3, weapon: RangedWeapon) {
@@ -152,7 +144,7 @@ fn enemy_patrols_when_player_is_not_detected() {
         ENEMY_POSITION + Vec3::NEG_Z,
         HIDDEN_PLAYER_POSITION,
     );
-    let enemy = find_enemy(&mut app);
+    let enemy = find_enemy_by_name(&mut app, "Fighter 1");
     update_until(
         &mut app,
         |app| read_position(app, enemy).distance(destination) < 0.3,
@@ -172,7 +164,7 @@ fn enemy_cycles_through_patrol_points() {
         ENEMY_POSITION + Vec3::NEG_Z,
         HIDDEN_PLAYER_POSITION,
     );
-    let enemy = find_enemy(&mut app);
+    let enemy = find_enemy_by_name(&mut app, "Fighter 1");
     update_until(
         &mut app,
         |app| read_position(app, enemy).distance(first_destination) < 0.3,
@@ -195,10 +187,13 @@ fn enemy_waits_between_patrol_points() {
         ENEMY_POSITION + Vec3::NEG_Z,
         HIDDEN_PLAYER_POSITION,
     );
-    let enemy = find_enemy(&mut app);
+    let enemy = find_enemy_by_name(&mut app, "Fighter 1");
     update_until(
         &mut app,
-        |app| read_position(app, enemy).distance(destination) < 0.3,
+        |app| {
+            read_position(app, enemy).distance(destination) < 0.3
+                && read_animation_state(app, enemy) == AnimationState::Idle
+        },
         "enemy should reach patrol point",
     );
     let arrival_position = read_position(&app, enemy);
@@ -207,7 +202,8 @@ fn enemy_waits_between_patrol_points() {
     }
     assert!(
         read_position(&app, enemy).distance(arrival_position) < 0.05,
-        "enemy should wait at patrol point"
+        "enemy should wait at patrol point: {arrival_position:?} -> {:?}",
+        read_position(&app, enemy)
     );
     update_until(
         &mut app,
@@ -224,7 +220,7 @@ fn enemy_with_default_patrol_stays_at_spawn() {
         ENEMY_POSITION + Vec3::NEG_Z,
         HIDDEN_PLAYER_POSITION,
     );
-    let enemy = find_enemy(&mut app);
+    let enemy = find_enemy_by_name(&mut app, "Fighter 1");
     for _ in 0..512 {
         app.update();
     }
@@ -242,7 +238,7 @@ fn enemy_returns_to_patrol_after_reaching_investigation_sound() {
         ENEMY_POSITION + Vec3::NEG_Z,
         HIDDEN_PLAYER_POSITION,
     );
-    let enemy = find_enemy(&mut app);
+    let enemy = find_enemy_by_name(&mut app, "Fighter 1");
     send_gunshot(&mut app, sound_position, RangedWeapon::PISTOL);
     update_until(
         &mut app,
@@ -263,7 +259,11 @@ fn enemy_returns_to_patrol_after_reaching_investigation_sound() {
 
 fn assert_detects_after(kind: EnemyKind, player_position: Vec3, expected_seconds: f32) {
     let mut app = create_enemy_app(kind, vec![ENEMY_POSITION], player_position, player_position);
-    let enemy = find_enemy(&mut app);
+    let enemy_name = match kind {
+        EnemyKind::Fighter => "Fighter 1",
+        EnemyKind::Gunner => "Gunner 1",
+    };
+    let enemy = find_enemy_by_name(&mut app, enemy_name);
     let fixed_timestep_seconds = FIXED_TIMESTEP_SECONDS as f32;
     let updates_before_detection = (expected_seconds / fixed_timestep_seconds) as usize - 2;
     for _ in 0..updates_before_detection {
@@ -292,7 +292,7 @@ fn fighter_does_not_detect_player_outside_visibility_cone() {
         ENEMY_POSITION + Vec3::NEG_Z,
         player_position,
     );
-    let enemy = find_enemy(&mut app);
+    let enemy = find_enemy_by_name(&mut app, "Fighter 1");
     for _ in 0..256 {
         app.update();
     }
@@ -308,7 +308,7 @@ fn fighter_does_not_detect_player_behind_visible_facing() {
         ENEMY_POSITION + Vec3::NEG_Z,
         player_position,
     );
-    let enemy = find_enemy(&mut app);
+    let enemy = find_enemy_by_name(&mut app, "Fighter 1");
     for _ in 0..256 {
         app.update();
     }
@@ -324,7 +324,7 @@ fn gunner_does_not_detect_player_outside_visibility_range() {
         player_position,
         player_position,
     );
-    let enemy = find_enemy(&mut app);
+    let enemy = find_enemy_by_name(&mut app, "Gunner 1");
     for _ in 0..384 {
         app.update();
     }
@@ -354,7 +354,7 @@ fn wall_blocks_enemy_visibility() {
     app.world_mut()
         .resource_mut::<NextState<GameState>>()
         .set(GameState::Playing);
-    let enemy = find_enemy(&mut app);
+    let enemy = find_enemy_by_name(&mut app, "Fighter 1");
     for _ in 0..256 {
         app.update();
     }
@@ -370,7 +370,7 @@ fn interrupted_visibility_resets_detection_progress() {
         visible_position,
         visible_position,
     );
-    let enemy = find_enemy(&mut app);
+    let enemy = find_enemy_by_name(&mut app, "Fighter 1");
     let player = find_player(&mut app);
     for _ in 0..96 {
         app.update();
@@ -399,7 +399,7 @@ fn engaged_enemy_remains_engaged_after_losing_sight() {
         visible_position,
         visible_position,
     );
-    let enemy = find_enemy(&mut app);
+    let enemy = find_enemy_by_name(&mut app, "Fighter 1");
     let player = find_player(&mut app);
     update_until(&mut app, |app| is_engaged(app, enemy), "enemy should detect player");
     move_player(&mut app, player, HIDDEN_PLAYER_POSITION);
@@ -418,7 +418,7 @@ fn audible_gunshot_starts_investigation() {
         ENEMY_POSITION + Vec3::NEG_Z,
         HIDDEN_PLAYER_POSITION,
     );
-    let enemy = find_enemy(&mut app);
+    let enemy = find_enemy_by_name(&mut app, "Fighter 1");
     send_gunshot(&mut app, sound_position, RangedWeapon::PISTOL);
     update_until(
         &mut app,
@@ -435,7 +435,7 @@ fn inaudible_gunshot_does_not_interrupt_patrol() {
         ENEMY_POSITION + Vec3::NEG_Z,
         HIDDEN_PLAYER_POSITION,
     );
-    let enemy = find_enemy(&mut app);
+    let enemy = find_enemy_by_name(&mut app, "Fighter 1");
     send_gunshot(&mut app, Vec3::new(6.0, 0.05, 0.0), RangedWeapon::PISTOL);
     app.update();
     assert!(is_patrolling(&app, enemy));
@@ -451,7 +451,7 @@ fn louder_gunshot_replaces_current_investigation() {
         ENEMY_POSITION + Vec3::NEG_Z,
         HIDDEN_PLAYER_POSITION,
     );
-    let enemy = find_enemy(&mut app);
+    let enemy = find_enemy_by_name(&mut app, "Fighter 1");
     send_gunshot(&mut app, quiet_position, RangedWeapon::PISTOL);
     update_until(
         &mut app,
@@ -476,7 +476,7 @@ fn newer_equal_loudness_gunshot_replaces_current_investigation() {
         ENEMY_POSITION + Vec3::NEG_Z,
         HIDDEN_PLAYER_POSITION,
     );
-    let enemy = find_enemy(&mut app);
+    let enemy = find_enemy_by_name(&mut app, "Fighter 1");
     send_gunshot(&mut app, first_position, RangedWeapon::PISTOL);
     update_until(
         &mut app,
@@ -500,7 +500,7 @@ fn weapon_loudness_scales_gunshot_audibility() {
         ENEMY_POSITION + Vec3::NEG_Z,
         HIDDEN_PLAYER_POSITION,
     );
-    let quiet_enemy = find_enemy(&mut quiet_app);
+    let quiet_enemy = find_enemy_by_name(&mut quiet_app, "Fighter 1");
     send_gunshot(&mut quiet_app, sound_position, RangedWeapon::PISTOL);
     quiet_app.update();
     assert!(is_patrolling(&quiet_app, quiet_enemy));
@@ -510,7 +510,7 @@ fn weapon_loudness_scales_gunshot_audibility() {
         ENEMY_POSITION + Vec3::NEG_Z,
         HIDDEN_PLAYER_POSITION,
     );
-    let loud_enemy = find_enemy(&mut loud_app);
+    let loud_enemy = find_enemy_by_name(&mut loud_app, "Fighter 1");
     send_gunshot(&mut loud_app, sound_position, RangedWeapon::SHOTGUN_SHORT_STOCK);
     update_until(
         &mut loud_app,
@@ -527,7 +527,7 @@ fn damaging_enemy_immediately_engages_player() {
         ENEMY_POSITION + Vec3::NEG_Z,
         HIDDEN_PLAYER_POSITION,
     );
-    let enemy = find_enemy(&mut app);
+    let enemy = find_enemy_by_name(&mut app, "Fighter 1");
     damage_enemy(&mut app, enemy);
     app.update();
     assert!(is_engaged(&app, enemy));
@@ -542,7 +542,7 @@ fn engaged_gunner_turns_toward_player() {
         ENEMY_POSITION + Vec3::NEG_Z,
         player_position,
     );
-    let enemy = find_enemy(&mut app);
+    let enemy = find_enemy_by_name(&mut app, "Gunner 1");
     damage_enemy(&mut app, enemy);
     update_until(
         &mut app,
@@ -570,7 +570,7 @@ fn unalerted_enemy_does_not_attack_player() {
         ENEMY_POSITION + Vec3::NEG_Z,
         player_position,
     );
-    let enemy = find_enemy(&mut app);
+    let enemy = find_enemy_by_name(&mut app, "Fighter 1");
     let player = find_player(&mut app);
     let initial_health = read_health(&app, player);
     for _ in 0..64 {

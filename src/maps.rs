@@ -234,6 +234,20 @@ pub struct Map {
     pub(crate) objects: Vec<ObjectSpawn>,
 }
 
+impl From<Map> for MapBuilder {
+    fn from(map: Map) -> Self {
+        Self {
+            name: map.name,
+            ambient: map.ambient,
+            clear_color: map.clear_color,
+            fog_volume: map.fog_volume,
+            viewpoints: map.viewpoints,
+            enemies: map.enemies,
+            objects: map.objects,
+        }
+    }
+}
+
 #[derive(Clone, Copy)]
 pub(crate) struct FogVolumeSettings {
     pub center: Vec3,

@@ -14,11 +14,19 @@ impl MapObject for ControlRoom {
         ));
         context.commands.spawn((
             DirectionalLight {
-                illuminance: 2_500.0,
+                illuminance: 400.0,
                 ..default()
             },
-            Transform::from_xyz(3.0, 5.0, 4.0).looking_at(Vec3::ZERO, Vec3::Y),
+            Transform::from_xyz(1.0, 8.0, 2.0).looking_at(Vec3::ZERO, Vec3::Y),
             Name::new("Test room directional light"),
+        ));
+        context.commands.spawn((
+            DirectionalLight {
+                illuminance: 200.0,
+                ..default()
+            },
+            Transform::from_xyz(-1.0, 8.0, -2.0).looking_at(Vec3::ZERO, Vec3::Y),
+            Name::new("Test room fill light"),
         ));
     }
 }
@@ -36,8 +44,8 @@ pub(super) fn build_map() -> Map {
         },
         clear_color: ClearColor(Color::srgb(0.05, 0.05, 0.05)),
         fog_volume: Some(FogVolumeSettings {
-            center: Vec3::new(0.0, 3.0, 0.0),
-            size: Vec3::new(25.0, 6.0, 19.0),
+            center: Vec3::new(0.0, 3.6, 0.0),
+            size: Vec3::new(25.0, 7.0, 50.0),
             color: Color::srgb(0.32, 0.4, 0.5),
             density: 0.002,
             absorption: 0.15,
