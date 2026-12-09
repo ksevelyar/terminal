@@ -9,38 +9,34 @@ fn underground_levels_align_with_tower() {
     let mut app = build_test_app(build_intro());
     let tower_root = find_named_entity(&mut app, "Intro tower");
 
-    for level_number in [1] {
-        let level_marker_name = format!("Level -{level_number}");
-        let entrance_root_name = format!("Entrance to Level -{level_number}");
-        let level_marker = find_named_descendant(&mut app, tower_root, &level_marker_name);
-        let entrance_root = find_named_entity(&mut app, &entrance_root_name);
-        let entrance_connector = find_named_descendant(&mut app, entrance_root, "Entrance connector");
-        let level_marker_transform = *app
-            .world()
-            .get::<GlobalTransform>(level_marker)
-            .expect("tower level marker should have a global transform");
-        let entrance_connector_transform = *app
-            .world()
-            .get::<GlobalTransform>(entrance_connector)
-            .expect("entrance connector should have a global transform");
-        let (level_marker_scale, level_marker_rotation, level_marker_position) =
-            level_marker_transform.to_scale_rotation_translation();
-        let (entrance_connector_scale, entrance_connector_rotation, entrance_connector_position) =
-            entrance_connector_transform.to_scale_rotation_translation();
+    let level_marker = find_named_descendant(&mut app, tower_root, "Level -1");
+    let entrance_root = find_named_entity(&mut app, "Entrance to Level -1");
+    let entrance_connector = find_named_descendant(&mut app, entrance_root, "Entrance connector");
+    let level_marker_transform = *app
+        .world()
+        .get::<GlobalTransform>(level_marker)
+        .expect("tower level marker should have a global transform");
+    let entrance_connector_transform = *app
+        .world()
+        .get::<GlobalTransform>(entrance_connector)
+        .expect("entrance connector should have a global transform");
+    let (level_marker_scale, level_marker_rotation, level_marker_position) =
+        level_marker_transform.to_scale_rotation_translation();
+    let (entrance_connector_scale, entrance_connector_rotation, entrance_connector_position) =
+        entrance_connector_transform.to_scale_rotation_translation();
 
-        assert!(
-            level_marker_position.distance(entrance_connector_position) <= ENTRANCE_ALIGNMENT_TOLERANCE,
-            "{entrance_root_name} connector position should match {level_marker_name}"
-        );
-        assert!(
-            level_marker_rotation.angle_between(entrance_connector_rotation) <= ENTRANCE_ALIGNMENT_TOLERANCE,
-            "{entrance_root_name} connector rotation should match {level_marker_name}"
-        );
-        assert!(
-            level_marker_scale.distance(entrance_connector_scale) <= ENTRANCE_ALIGNMENT_TOLERANCE,
-            "{entrance_root_name} connector scale should match {level_marker_name}"
-        );
-    }
+    assert!(
+        level_marker_position.distance(entrance_connector_position) <= ENTRANCE_ALIGNMENT_TOLERANCE,
+        "entrance connector position should match the tower marker"
+    );
+    assert!(
+        level_marker_rotation.angle_between(entrance_connector_rotation) <= ENTRANCE_ALIGNMENT_TOLERANCE,
+        "entrance connector rotation should match the tower marker"
+    );
+    assert!(
+        level_marker_scale.distance(entrance_connector_scale) <= ENTRANCE_ALIGNMENT_TOLERANCE,
+        "entrance connector scale should match the tower marker"
+    );
 }
 
 fn find_named_entity(app: &mut App, expected_name: &str) -> Entity {

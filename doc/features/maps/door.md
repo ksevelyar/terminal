@@ -13,3 +13,8 @@
 3. Both panels begin opening together.
 4. The player walks through the doorway and continues more than 7 m beyond it.
 5. Both panels close behind the player.
+
+### 2. Doors in different sections operate independently
+1. The tower and corridors each contain a door with the same instance name.
+2. A player approaches the tower door; it opens while the corridor door remains closed.
+3. The player approaches the corridor door; it opens while the tower door closes.

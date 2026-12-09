@@ -1,11 +1,5 @@
 # Map assembly
 
-Maps can be assembled from separate Blender scenes. Empty markers at connection centers identify where the scenes join.
-
-## Authoring
-
-In each section, parent static collision geometry to an Empty named `Static geometry`. Keep dynamic objects, including lamps, doors, props, and enemy markers, outside this hierarchy.
-
 ## Requirements
 * Connected map sections align at their matching connection points.
 * A player cannot walk through a section's static walls.

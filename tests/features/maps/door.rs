@@ -58,6 +58,59 @@ fn walk_player_through_opening_door_and_close_it_inside() {
         .release(KeyCode::KeyW);
 }
 
+#[test]
+fn doors_in_different_sections_operate_independently() {
+    let mut app = build_test_app(build_intro());
+    let tower = find_named_entity(&mut app, "Intro tower");
+    let corridors = find_named_entity(&mut app, "Entrance to Level -1");
+    let tower_door = find_named_descendant(&app, tower, "Authored sliding door");
+    let corridor_door = find_named_descendant(&app, corridors, "Authored sliding door");
+    let tower_fixture = create_door_test_fixture(&app, tower_door).expect("tower door should finish loading");
+    let corridor_fixture = create_door_test_fixture(&app, corridor_door).expect("corridor door should finish loading");
+    let player = app
+        .world_mut()
+        .query_filtered::<Entity, With<Player>>()
+        .single(app.world())
+        .expect("intro map should spawn one player");
+
+    app.world_mut()
+        .get_mut::<Transform>(player)
+        .expect("player should have a transform")
+        .translation = tower_fixture.connector_center;
+    app.update();
+    app.update();
+    app.update();
+    let (left_panel, right_panel) = get_panel_transforms(&app, &tower_fixture);
+    assert!(!check_transforms_are_close(
+        left_panel,
+        tower_fixture.left_closed_transform
+    ));
+    assert!(!check_transforms_are_close(
+        right_panel,
+        tower_fixture.right_closed_transform
+    ));
+    assert!(check_panels_match_closed_transforms(&app, &corridor_fixture));
+
+    app.world_mut()
+        .get_mut::<Transform>(player)
+        .expect("player should have a transform")
+        .translation = corridor_fixture.connector_center;
+    app.update();
+    app.update();
+    app.update();
+    app.update();
+    let (left_panel, right_panel) = get_panel_transforms(&app, &corridor_fixture);
+    assert!(!check_transforms_are_close(
+        left_panel,
+        corridor_fixture.left_closed_transform
+    ));
+    assert!(!check_transforms_are_close(
+        right_panel,
+        corridor_fixture.right_closed_transform
+    ));
+    assert!(check_panels_match_closed_transforms(&app, &tower_fixture));
+}
+
 fn create_door_test_fixture(app: &App, door_root: Entity) -> Option<DoorTestFixture> {
     let door_connector = find_named_descendant_if_exists(app, door_root, "Door connector")?;
     let left_panel = find_named_descendant_if_exists(app, door_root, "Door panel left")?;

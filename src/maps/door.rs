@@ -150,10 +150,10 @@ fn update_door_panels(
     mut door_controllers: Query<&mut DoorController>,
     mut door_panel_transforms: Query<&mut Transform>,
 ) {
-    let player_global_position = player_global_transforms
-        .single()
-        .expect("one player should exist while the game is playing")
-        .translation();
+    let Ok(player_global_transform) = player_global_transforms.single() else {
+        return;
+    };
+    let player_global_position = player_global_transform.translation();
     let animation_progress_delta = time.delta_secs() / DOOR_ANIMATION_DURATION;
 
     for mut door_controller in &mut door_controllers {
