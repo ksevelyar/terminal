@@ -162,6 +162,67 @@ fn screenshot_app_panics_with_available_viewpoints_for_an_unknown_name() {
 }
 
 #[test]
+fn screenshot_app_captures_specified_viewpoint() {
+    let screenshot_dir = create_temp_screenshot_dir("specified-viewpoint");
+    let mut app = build_screenshot_app(
+        build_test_room(),
+        Configuration {
+            viewpoint: Some("10.0,1.90,7:0,2,2".to_owned()),
+            ..default()
+        },
+        RENDER_WIDTH,
+        RENDER_HEIGHT,
+        screenshot_dir.to_string_lossy().into_owned(),
+        "test-room",
+    );
+    request_screenshot(app.world_mut());
+    assert_eq!(wait_screenshot_capture(&mut app).0.len(), 1);
+    let camera = app
+        .world_mut()
+        .query_filtered::<&Transform, With<PlayerCamera>>()
+        .single(app.world())
+        .expect("screenshot should retain the player camera");
+    let position = Vec3::new(10.0, 1.9, 7.0);
+    let look_at = Vec3::new(0.0, 2.0, 2.0);
+    assert!(camera.translation.distance(position) < 0.001);
+    assert!(camera.forward().dot((look_at - position).normalize()) > 0.999);
+    let expected_name = format!("{}-test-room-10-1.9-7_0-2-2.png", env!("CARGO_PKG_VERSION"));
+    assert!(screenshot_dir.join(expected_name).is_file());
+    fs::remove_dir_all(&screenshot_dir).expect("screenshot directory should be removable");
+}
+
+#[test]
+fn screenshot_app_rejects_viewpoint_with_missing_coordinates() {
+    let screenshot_dir = create_temp_screenshot_dir("invalid-viewpoint");
+    let result = std::panic::catch_unwind(|| {
+        build_screenshot_app(
+            build_test_room(),
+            Configuration {
+                viewpoint: Some("10,1.9:0,2,2".to_owned()),
+                ..default()
+            },
+            RENDER_WIDTH,
+            RENDER_HEIGHT,
+            screenshot_dir.to_string_lossy().into_owned(),
+            "test-room",
+        )
+    });
+    let Err(error) = result else {
+        panic!("invalid viewpoint should be rejected");
+    };
+    let message = error.downcast_ref::<String>().expect("error should contain a message");
+    assert_eq!(
+        message,
+        "Invalid viewpoint '10,1.9:0,2,2': expected position and look-at coordinates in x,y,z:x,y,z format."
+    );
+    assert_eq!(
+        fs::read_dir(&screenshot_dir).expect("directory should exist").count(),
+        0
+    );
+    fs::remove_dir_all(&screenshot_dir).expect("screenshot directory should be removable");
+}
+
+#[test]
 fn collision_inspection_screenshot_hides_player_weapon() {
     let screenshot_dir = create_temp_screenshot_dir("gunner-colliders");
     let mut app = build_screenshot_app(

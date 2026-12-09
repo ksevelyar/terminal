@@ -20,7 +20,7 @@
 ### 3. A player walks over a staircase
 1. A player faces a staircase.
 2. The player holds W to walk forward.
-3. The player climbs above the staircase's apex and reaches the other side.
+3. The player ascends and descends smoothly without jumps and reaches the other side.
 
 ### 4. A fighter walks over a staircase to reach the player
 1. An engaged fighter and a player are on opposite sides of a staircase.

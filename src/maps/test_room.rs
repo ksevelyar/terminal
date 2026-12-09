@@ -12,6 +12,14 @@ impl MapObject for ControlRoom {
             transform,
             Name::new("Control room"),
         ));
+        context.commands.spawn((
+            DirectionalLight {
+                illuminance: 2_500.0,
+                ..default()
+            },
+            Transform::from_xyz(3.0, 5.0, 4.0).looking_at(Vec3::ZERO, Vec3::Y),
+            Name::new("Test room directional light"),
+        ));
     }
 }
 

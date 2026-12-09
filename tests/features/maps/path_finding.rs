@@ -183,13 +183,34 @@ fn player_walks_over_the_staircase() {
 
     let player = find_player_entity(&mut app);
     let mut highest_camera = f32::MIN;
+    let mut previous_position = read_player_translation(&mut app);
+    let mut largest_ascent: f32 = 0.0;
+    let mut largest_descent: f32 = 0.0;
+    let mut largest_descent_gap: f32 = 0.0;
     for _ in 0..PLAYER_BLOCKER_UPDATES {
         app.update();
-        let camera_height = app.world().get::<Transform>(player).unwrap().translation.y;
-        highest_camera = highest_camera.max(camera_height);
+        let position = app
+            .world()
+            .get::<Transform>(player)
+            .expect("player should exist")
+            .translation;
+        highest_camera = highest_camera.max(position.y);
+        if position.z.abs() <= 5.0 {
+            let height_change = position.y - previous_position.y;
+            largest_ascent = largest_ascent.max(height_change);
+            largest_descent = largest_descent.max(-height_change);
+            if position.z < -1.0 {
+                let tread_height = 2.05 - ((-position.z - 1.0).floor() * 0.5);
+                largest_descent_gap = largest_descent_gap.max(position.y - 1.9 - tread_height);
+            }
+        }
+        previous_position = position;
     }
 
     let translation = read_player_translation(&mut app);
+    println!(
+        "largest ascent: {largest_ascent} m, largest descent: {largest_descent} m, largest gap above descending stairs: {largest_descent_gap} m"
+    );
     assert!(
         translation.z < -5.0,
         "player never crossed the staircase, ended at {translation:?}"

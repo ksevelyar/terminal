@@ -110,7 +110,7 @@ use crate::{
     bloodmarks::BloodmarksPlugin,
     enemies::EnemiesPlugin,
     health::HealthPlugin,
-    maps::{Map, MapsPlugin, PlayerPosition},
+    maps::{Map, MapsPlugin},
     player::{PlayerCamera, PlayerPlugin},
     ragdoll::RagdollPlugin,
     shooting::ShootingPlugin,
@@ -249,10 +249,10 @@ pub fn build_screenshot_app(
     screenshot_dir: String,
     screenshot_name: &'static str,
 ) -> App {
-    let selected_viewpoint = resolve_screenshot_viewpoint(&map, configuration.viewpoint.as_deref())
+    let (position, look_at, viewpoint_label) = resolve_screenshot_viewpoint(&map, configuration.viewpoint.as_deref())
         .unwrap_or_else(|error_message| panic!("{error_message}"));
-    let screenshot_camera_viewpoint = Some((selected_viewpoint.position, selected_viewpoint.look_at));
-    let screenshot_name = format!("{screenshot_name}-{}", selected_viewpoint.label);
+    let screenshot_camera_viewpoint = Some((position, look_at));
+    let screenshot_name = format!("{screenshot_name}-{viewpoint_label}");
     initialize_logging();
     let show_colliders = configuration.show_colliders;
     let render_plugin = RenderPlugin {
@@ -309,30 +309,61 @@ pub fn build_screenshot_app(
     app
 }
 
-fn resolve_screenshot_viewpoint(map: &Map, viewpoint_name: Option<&str>) -> Result<PlayerPosition, String> {
-    let Some(viewpoint_name) = viewpoint_name else {
-        return map
-            .viewpoints
+fn resolve_screenshot_viewpoint(map: &Map, viewpoint_name: Option<&str>) -> Result<(Vec3, Vec3, String), String> {
+    if let Some(value) = viewpoint_name
+        && (value.contains(',') || value.contains(':'))
+    {
+        let invalid_viewpoint =
+            || format!("Invalid viewpoint '{value}': expected position and look-at coordinates in x,y,z:x,y,z format.");
+        let (position, look_at) = value.split_once(':').ok_or_else(invalid_viewpoint)?;
+        let position = parse_viewpoint_point(position).ok_or_else(invalid_viewpoint)?;
+        let look_at = parse_viewpoint_point(look_at).ok_or_else(invalid_viewpoint)?;
+        if position == look_at {
+            return Err(format!(
+                "Invalid viewpoint '{value}': position and look-at point must differ."
+            ));
+        }
+        let label = format!(
+            "{}-{}-{}_{}-{}-{}",
+            position.x, position.y, position.z, look_at.x, look_at.y, look_at.z
+        );
+        return Ok((position, look_at, label));
+    }
+    let viewpoint = if let Some(viewpoint_name) = viewpoint_name {
+        map.viewpoints
+            .iter()
+            .find(|viewpoint| viewpoint.label.eq_ignore_ascii_case(viewpoint_name))
+            .ok_or_else(|| {
+                let available_viewpoint_names = map
+                    .viewpoints
+                    .iter()
+                    .map(|viewpoint| viewpoint.label)
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                format!(
+                    "unknown viewpoint '{viewpoint_name}' for map '{}'; available viewpoints: {available_viewpoint_names}",
+                    map.name
+                )
+            })?
+    } else {
+        map.viewpoints
             .first()
-            .copied()
-            .ok_or_else(|| format!("map '{}' has no viewpoints", map.name));
+            .ok_or_else(|| format!("map '{}' has no viewpoints", map.name))?
     };
-    map.viewpoints
-        .iter()
-        .find(|viewpoint| viewpoint.label.eq_ignore_ascii_case(viewpoint_name))
-        .copied()
-        .ok_or_else(|| {
-            let available_viewpoint_names = map
-                .viewpoints
-                .iter()
-                .map(|viewpoint| viewpoint.label)
-                .collect::<Vec<_>>()
-                .join(", ");
-            format!(
-                "unknown viewpoint '{viewpoint_name}' for map '{}'; available viewpoints: {available_viewpoint_names}",
-                map.name
-            )
-        })
+    Ok((viewpoint.position, viewpoint.look_at, viewpoint.label.to_owned()))
+}
+
+fn parse_viewpoint_point(value: &str) -> Option<Vec3> {
+    let coordinates = value
+        .split(',')
+        .map(str::parse::<f32>)
+        .collect::<Result<Vec<_>, _>>()
+        .ok()?;
+    let [x, y, z] = coordinates.as_slice() else {
+        return None;
+    };
+    let point = Vec3::new(*x, *y, *z);
+    point.is_finite().then_some(point)
 }
 
 fn create_render_target(app: &mut App, render_width: u32, render_height: u32) -> Handle<Image> {
