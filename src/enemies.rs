@@ -223,7 +223,7 @@ struct ArmatureAnimation {
 struct EnemyArmature(Entity);
 
 #[derive(Component)]
-pub(crate) struct ManualAnimationControl;
+pub struct ManualAnimationControl;
 
 #[derive(Component)]
 struct EnemyWeapon(Entity);

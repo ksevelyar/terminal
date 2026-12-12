@@ -42,7 +42,9 @@ impl ScreenshotScenario {
 fn parse_screenshot_scenario() -> ScreenshotScenario {
     let scenario_argument = std::env::args().skip(1).find_map(|argument| {
         argument
-            .strip_prefix("scenario=")
+            .strip_prefix("map=")
+            .or_else(|| argument.strip_prefix("--map="))
+            .or_else(|| argument.strip_prefix("scenario="))
             .or_else(|| argument.strip_prefix("--scenario="))
             .map(str::to_owned)
     });
@@ -89,10 +91,10 @@ fn build_gunners_ragdoll_map() -> Map {
         .build()
 }
 
-fn main() {
+pub fn run() {
     let configuration = fetch_configuration();
     let screenshot_scenario = parse_screenshot_scenario();
-    std::fs::create_dir_all(SCREENSHOT_DIR).unwrap();
+    std::fs::create_dir_all(SCREENSHOT_DIR).expect("screenshot directory should be created");
     match screenshot_scenario {
         ScreenshotScenario::Intro => {
             run_regular_screenshot(build_intro(), configuration, RENDER_WIDTH, RENDER_HEIGHT, "intro");

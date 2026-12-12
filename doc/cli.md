@@ -23,18 +23,18 @@ The default map is `intro`. Add `--fps=true` to show the frame rate or `--collid
 Capture the test room from a named viewpoint:
 
 ```bash
-cargo run --features tools --bin screenshot -- --scenario=test-room --viewpoint=control-room-entrance
+cargo run -- --screenshot --map=test-room --viewpoint=control-room-entrance
 ```
 
 Capture from a specified position and look-at point:
 
 ```bash
-cargo run --features tools --bin screenshot -- --scenario=test-room --viewpoint=0,2,12:0,2,0
+cargo run -- --screenshot --map=test-room --viewpoint=0,2,12:0,2,0
 ```
 
 Coordinates use `x,y,z:x,y,z`: the first point is the camera position and the second is the point it faces. Without `--viewpoint`, the first viewpoint in the selected scenario is used. Screenshots are saved in `screenshots/`.
 
-Available scenarios are `intro` (the default), `test-room`, `gunner-colliders`, and `gunners-ragdoll`. Add `--colliders=true` to show collider inspection visuals.
+The application exits after saving the screenshot. Available maps and screenshot scenarios are `intro` (the default), `test-room`, `gunner-colliders`, and `gunners-ragdoll`. Add `--colliders=true` to show collider inspection visuals.
 
 ## Viewer
 

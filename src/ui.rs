@@ -273,7 +273,7 @@ const INSPECTION_GIZMO_DEPTH_BIAS: f32 = -1.0;
 const COLLIDER_INSPECTION_FALLBACK_COLOR: Color = Color::srgb(1.0, 0.2, 0.2);
 const COLLIDER_INSPECTION_JOINT_COLOR: Color = Color::srgb(0.2, 0.2, 1.0);
 
-pub(crate) fn toggle_collider_gizmos(keyboard: Res<ButtonInput<KeyCode>>, mut gizmo_configs: ResMut<GizmoConfigStore>) {
+pub fn toggle_collider_gizmos(keyboard: Res<ButtonInput<KeyCode>>, mut gizmo_configs: ResMut<GizmoConfigStore>) {
     if !keyboard.just_pressed(KeyCode::KeyC) {
         return;
     }

@@ -1,4 +1,10 @@
+mod screenshot;
+
 fn main() -> std::process::ExitCode {
+    if std::env::args().skip(1).any(|argument| argument == "--screenshot") {
+        screenshot::run();
+        return std::process::ExitCode::SUCCESS;
+    }
     let map_name = std::env::args()
         .skip(1)
         .find_map(|argument| {

@@ -1,5 +1,5 @@
 [alias]
-screenshot = "run --features tools --bin screenshot --release"
+screenshot = "run --release -- --screenshot"
 viewer = "run --features tools --bin viewer --release"
 
 # [build]

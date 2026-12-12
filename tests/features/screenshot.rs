@@ -33,6 +33,23 @@ fn build_gunner_colliders_map() -> Map {
 }
 
 #[test]
+fn user_requests_screenshot_from_application() {
+    let viewpoint = "10,1.9,7:0,2,2";
+    let screenshot_path = PathBuf::from(format!(
+        "screenshots/{}-test-room-10-1.9-7_0-2-2.png",
+        env!("CARGO_PKG_VERSION")
+    ));
+    assert!(!screenshot_path.exists(), "test screenshot must not already exist");
+    let output = process::Command::new(env!("CARGO_BIN_EXE_terminal"))
+        .args(["--screenshot", "--map=test-room", &format!("--viewpoint={viewpoint}")])
+        .output()
+        .expect("application should start");
+    assert!(output.status.success(), "application failed: {output:?}");
+    assert!(screenshot_path.is_file(), "application should save screenshot");
+    fs::remove_file(screenshot_path).expect("test screenshot should be removed");
+}
+
+#[test]
 fn screenshot_app_captures_test_room_frame() {
     let screenshot_dir = create_temp_screenshot_dir("test-room");
     let viewpoint = "control-room-entrance".to_owned();

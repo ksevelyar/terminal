@@ -11,4 +11,3 @@ pub mod ragdoll;
 pub mod shooting;
 pub mod state;
 pub mod ui;
-pub mod viewer;

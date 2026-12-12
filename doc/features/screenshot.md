@@ -6,6 +6,7 @@
 * Selecting an unknown viewpoint reports the viewpoints available for that map.
 * Invalid specified viewpoints are rejected with an actionable error.
 * Collision inspection screenshots hide weapons and show inspection visuals.
+* A screenshot request saves an image and exits without starting an interactive game.
 
 ## Behaviour scenarios
 ### 1. The screenshot app captures a test-room frame
@@ -38,4 +39,8 @@
 2. Request a screenshot.
 3. The app reports: `Invalid viewpoint '10,1.9:0,2,2': expected position and look-at coordinates in x,y,z:x,y,z format.`
 4. No image is captured.
+
+### 7. A user requests a screenshot from the application
+1. Start the application with a screenshot request and a test-room viewpoint.
+2. The application saves the screenshot and exits successfully.
 

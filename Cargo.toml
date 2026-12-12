@@ -17,12 +17,6 @@ name = "bloodmarks"
 harness = false
 
 [[bin]]
-name = "screenshot"
-path = "src/bin/screenshot.rs"
-test = false
-required-features = ["tools"]
-
-[[bin]]
 name = "viewer"
 path = "src/bin/viewer.rs"
 test = false
