@@ -1,6 +1,3 @@
 [alias]
 screenshot = "run --release -- --screenshot"
 viewer = "run --features tools --bin viewer --release"
-
-# [build]
-# target = "wasm32-unknown-unknown"
